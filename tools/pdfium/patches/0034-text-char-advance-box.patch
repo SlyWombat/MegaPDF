@@ -8,7 +8,7 @@
  #include "core/fpdfapi/parser/cpdf_dictionary.h"
  #include "core/fpdfapi/parser/cpdf_string.h"
  #include "core/fpdftext/unicodenormalizationdata.h"
-@@ -279,6 +280,98 @@
+@@ -279,6 +280,107 @@
    return has_font ? text_object->GetFontSize() : kDefaultFontSize;
  }
  
@@ -71,10 +71,20 @@
 +
 +  RetainPtr<CPDF_Font> font = text_object->GetFont();
 +  bool is_vert_writing = font->IsVertWriting();
++  // Both branches build the box in the character's own space, around its origin
++  // mapped back through the inverse of its matrix, and map the box forward
++  // through the matrix at the end. `font_size` is the size set by Tf; a
++  // document that sets 1 Tf and scales the text matrix instead (a common way to
++  // write it) gets its scale from the matrix.
++  CFX_Matrix inverse_matrix = charinfo.matrix().GetInverse();
++  CFX_PointF original_origin = inverse_matrix.Transform(charinfo.origin());
 +  if (is_vert_writing && font->IsCIDFont()) {
 +    CPDF_CIDFont* cid_font = font->AsCIDFont();
 +    uint16_t cid = cid_font->CIDFromCharCode(charinfo.char_code());
 +
++    // The same box GetLooseBounds() builds for a vertical CID font, except
++    // that GetLooseBounds() builds it in page space and so leaves out the
++    // matrix: at 1 Tf in a 24x text matrix its box is 1 unit square.
 +    CFX_Point16 vertical_origin = cid_font->GetVertOrigin(cid);
 +    double offsetx = (vertical_origin.x - 500) * font_size / 1000.0;
 +    double offsety = vertical_origin.y * font_size / 1000.0;
@@ -82,19 +92,18 @@
 +    int16_t vert_width = cid_font->GetVertWidth(cid);
 +    double height = vert_width * font_size / 1000.0;
 +
-+    float left = charinfo.origin().x + offsetx;
++    float left = original_origin.x + offsetx;
 +    float right = left + font_size;
-+    float top = charinfo.origin().y + offsety;
++    float top = original_origin.y + offsety;
 +    float bottom = top + height;
-+    return CFX_FloatRect(left, bottom, right, top);
++    return charinfo.matrix().TransformRect(
++        CFX_FloatRect(left, bottom, right, top));
 +  }
 +
 +  const auto [ascent, descent] = GetDeclaredAscentDescent(font.Get());
 +
 +  // Compute `left` and `right` based on the individual character's `width`.
 +  float width = text_object->GetCharWidth(charinfo.char_code());
-+  CFX_Matrix inverse_matrix = charinfo.matrix().GetInverse();
-+  CFX_PointF original_origin = inverse_matrix.Transform(charinfo.origin());
 +  float left = original_origin.x;
 +  float right = original_origin.x + (is_vert_writing ? -width : width);
 +
@@ -107,7 +116,7 @@
  CFX_FloatRect GetLooseBounds(const CPDF_TextPage::CharInfo& charinfo) {
    if (charinfo.char_box().IsEmpty()) {
      return charinfo.char_box();
-@@ -363,6 +456,7 @@
+@@ -363,6 +465,7 @@
        char_box_(char_box),
        matrix_(matrix),
        text_object_(text_object) {
@@ -115,7 +124,7 @@
    loose_char_box_ = GetLooseBounds(*this);
  }
  
-@@ -589,6 +683,12 @@
+@@ -589,6 +692,12 @@
    return char_list_[index].loose_char_box();
  }
  
