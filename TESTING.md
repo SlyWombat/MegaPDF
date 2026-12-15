@@ -3049,6 +3049,61 @@ The structure and Markdown batteries ran on kdocker3 over the five corpora. They
 - **vendor.** Four documents moved by 1-9 tokens each, all line-end hyphenation: "be- fore" now joins, "at- taching" no longer does. Nothing was lost.
 - **Where results are:** `tests/Private/stress/873-kdocker3/` (gitignored), with `out-base/` for 2.5.0 and `out-fixc/` for #873.
 
+## #875 corpus batteries: PDFium chromium/7934 → chromium/8195, 2026-12-15
+
+All five batteries ran on kdocker3 over the five corpora: structure, Markdown, pages, edits and redaction.
+- **What was compared:** main `6f8ca0f5` (`pdfium-7934-megapdf-7d7f65236054`) against PR #877 (`pdfium-8195-megapdf-1fa1688dfad6`).
+- **What differs between the builds:** only `libs/pdfium`. The core and the batteries are the same source.
+- **How:** each build is a `git archive` built in a throwaway `megapdf:dotnet` container, and the two ran side by side under the same load.
+
+| corpus | F1 main → 8195 | τ | redacted / refused, main → 8195 | leaked | changed outside | hung |
+|---|---|---|---|---|---|---|
+| private | 0.999080 → 0.999080 | 0.953 | 2581 / 1503 → **2990 / 1094** | 0 | 43 | 0 |
+| public | 0.981704 → 0.981698 | 0.978 | 1278 / 205 → 1279 / 204 | 8 | 0 | 1 |
+| ca | 0.999938 → 0.999938 | 0.993 | 65 / 69 → 65 / 69 | 1 | 0 | 0 |
+| un | 0.999802 → **0.999817** | 0.968 | 52 / 38 → 52 / 38 | 0 | 0 | 0 |
+| vendor | 0.998082 → 0.998082 | 0.986 | 9 / 17 → 9 / 17 | 0 | 0 | 0 |
+
+- **Gates:** 0 crashes and 0 hangs in structure, Markdown and pages on every corpus, and 0 cmark failures.
+- **Known lines:** the non-zero ones read the same on main, on the same documents. They are #498 (public F1), #822 (leaks), #823 (the public hang), #825 (changed outside) and #445 (public's 9 "REFUSED, other" in pages).
+- **Markdown and pages:** the summaries are identical apart from elapsed seconds.
+
+### What moved, and why
+
+- **Redaction, private: 430 documents went from refused to redacted, and 21 from redacted to refused.**
+  - In both directions the deciding check is the layout guard: "the picture could not be written back without changing how it looks elsewhere on the page".
+  - Every document involved has JPEGs whose size is not a multiple of the JPEG block size.
+  - From chromium/8195, upstream's reduced-size JPEG decode (5cebac774) decodes such an image at full size. Our 0021 now only sets policy on top of it. Before, our own 0021 decoded these images at reduced size whenever they were drawn small.
+  - **The 430**, 40 sampled: all full-page JPEG scans (2480 × 3229, 2550 × 3300, …). Each passed the leak check with 0 leaks and 0 pixels changed outside the area.
+  - **The 21:** all one template, with small CMYK JPEG icons (37 × 43 and so on, drawn at about 9 pt).
+  - The cause is inferred from that pattern and from where the code changed. It is not bisected.
+  - A refusal is the safe outcome, and it is the guard working as designed.
+- **Structure, headings, 15 documents:** private 10, public 2, vendor 3.
+  - Upstream aa4c85cd5 makes `FPDFText_GetFontWeight` return the file's own `/FontWeight` in place of the `/StemV` estimate, and that changes what our classifier calls bold.
+  - Text F1 and τ do not move because of it, and heading counts are not gated. Measured per font and followed up in #878.
+- **Structure, public:** `FR-1983-04-25.pdf`, an OCR'd scan, lost 57 matched tokens of 970,377 as its OCR fonts started reading as bold. This is the only F1 change.
+- **Structure, un:** 11 Arabic documents gained 1–12 tokens each, all of them in the reference text. Latin document symbols inside Arabic text now come out in reading order: `A/CONF.199/20`, where main gave `CONF/A`. This comes from upstream's right-to-left text work over these months; I did not pin it to one commit.
+- **Edits (`compare_runs.py`):** 7 changes across 30,057 edits, all "same → substituted" in seven files of veraPDF's `6-8-4-t01` family.
+  - Each of those files maps a letter both to its subset code and, later in the map, through a catch-all range.
+  - Upstream 6c8196a14 makes the later mapping win, as Adobe TN #5014 requires. Re-encoding the text now lands on a code with no glyph, so the edit uses a substitute font.
+  - Read-back still succeeds, and nothing is drawn outside the line.
+- **Time:** wall times match within 4%, except private redaction: 1,798 s against 1,497 s, which is the 409 extra documents it now redacts. Decoding JPEG 2000 at 1.5 GB and 2 GB: 16.9 s and 19.2 s, against main's 16.3 s and 18.6 s.
+
+### Also verified for #875
+
+- **The same text everywhere:** #873's 513-document public subset, rebuilt the same way, gives byte-identical `extract --format txt` output on all three machines with this PDFium:
+  - Linux x64, kdocker3, local build;
+  - macOS arm64, the Mac mini, local build;
+  - Windows x64, davebook-5, the PR's CI build. Its `pdfium.dll` is byte-identical to the pinned one.
+- **Core tests:** Linux with ASan (kdocker3) and macOS (Mac mini), 100% pass.
+- **Apps on the Mac mini:**
+  - iOS unit suite: 372 tests, 0 failures.
+  - Mac app self-test: 937 PASS, 0 FAIL.
+  - .NET core tests: 582 of 582.
+  - The sandboxed bundle loads `@rpath/libpdfium.dylib` and keeps its UI alive.
+
+**Where results are:** `tests/Private/stress/875-kdocker3/` (gitignored): `GATES.txt`, `PER-DOCUMENT.txt` and each run's battery logs.
+
 ## Reporting
 
 For each issue: what you clicked, what you expected, what happened, and the PDF

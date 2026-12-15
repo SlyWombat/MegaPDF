@@ -123,9 +123,11 @@ elseif(APPLE)
     endif()
     set(PDFIUM_LINK ${PDFIUM_MAC}/lib/libpdfium.dylib)
     set(PDFIUM_RUNTIME ${PDFIUM_LINK})
-    # Both dylibs ship side by side in Contents/MacOS. The prebuilt's install name
-    # is "./libpdfium.dylib", which dyld would resolve against the working
-    # directory; rewrite our reference to load it from beside us instead.
+    # Both dylibs ship side by side in Contents/MacOS. Since chromium/8195 (#875) the
+    # prebuilt's install name is "@rpath/libpdfium.dylib", which INSTALL_RPATH
+    # "@loader_path" resolves to the copy beside us. Before it, the name was
+    # "./libpdfium.dylib", which dyld would resolve against the working directory;
+    # the -change below rewrites that older name and does nothing to the new one.
     set_target_properties(megapdf_core PROPERTIES
         INSTALL_RPATH "@loader_path"
         BUILD_WITH_INSTALL_RPATH TRUE
