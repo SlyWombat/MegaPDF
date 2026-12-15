@@ -324,7 +324,7 @@ else attn "check-matrix.py --check failed: $(printf '%s' "$out" | tail -3 | tr '
 # ---------------------------------------------------------------- 9b. Mac mini CI runner
 head_ "9b. Mac mini CI runner (#614, tools/mac-mini.md)"
 SW=${MAC_SELF_HOSTED-}
-[ -n "$SW" ] || SW=$(gh variable get MAC_SELF_HOSTED 2>/dev/null)
+[ -n "$SW" ] || SW=$(gh api 'repos/{owner}/{repo}/actions/variables/MAC_SELF_HOSTED' --jq .value 2>/dev/null)   # not `gh variable get`: older gh lacks it
 if [ "$SW" = on ]; then ok "MAC_SELF_HOSTED=on: iOS CI's build job runs on the Mac mini"
 else attn "MAC_SELF_HOSTED='${SW:-unset}': every iOS PR waits on GitHub's macOS queue; the standing order is on (tools/mac-mini.md)"; fi
 if rn=$(gh api "repos/$REPO/actions/runners" --jq '.runners[]|select(.name=="mac-mini-megapdf")|"\(.status) busy=\(.busy)"' 2>/dev/null); then
