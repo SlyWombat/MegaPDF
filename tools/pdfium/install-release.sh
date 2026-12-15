@@ -53,6 +53,8 @@ AND="$ROOT/libs/pdfium/android"
 cp "$TMP/pdfium-android-arm64/lib/libpdfium.so" "$AND/lib/arm64-v8a/libpdfium.so"
 cp "$TMP/pdfium-android-x64/lib/libpdfium.so" "$AND/lib/x86_64/libpdfium.so"
 rm -rf "$AND/include" && cp -R "$TMP/pdfium-android-arm64/include" "$AND/include"
+# pdfium-binaries' public_headers.patch leaves patch(1) backups beside the headers (#875).
+find "$AND/include" -name '*.orig' -delete
 cp "$REFERENCE" "$AND/VERSION"
 cp "$TMP/pdfium-android-arm64/LICENSE" "$AND/LICENSE"
 rm -rf "$AND/licenses" && cp -R "$TMP/pdfium-android-arm64/licenses" "$AND/licenses"
