@@ -69,9 +69,16 @@ for slice in ios-device-arm64 ios-simulator-arm64 ios-simulator-x64; do
     tar xzf "$TMP/$slice.tgz" -C "$TMP/$slice"
 done
 
-libname() { ls "$TMP/$1/lib" | head -1; }
-LIB="$(libname ios-device-arm64)"
-echo "library file: $LIB"   # bblanchon iOS slices ship a dynamic libpdfium.dylib
+# bblanchon iOS slices ship a dynamic libpdfium.dylib; since the pdfium-binaries tag
+# chromium/8193 (#875) lib/ also holds its own pdfium.framework beside it, so name the
+# dylib rather than taking whatever lib/ lists first. We build our own framework below.
+LIB=libpdfium.dylib
+[ -f "$TMP/ios-device-arm64/lib/$LIB" ] || { echo "::error::lib/$LIB missing from the iOS archive" >&2; exit 1; }
+echo "library file: $LIB"
+# The framework's version is the Chromium build the release was made from (#875).
+PDFIUM_V="$(sed -n 's/^MAJOR=//p' "$TMP/ios-device-arm64/VERSION").$(sed -n 's/^MINOR=//p' "$TMP/ios-device-arm64/VERSION").$(sed -n 's/^BUILD=//p' "$TMP/ios-device-arm64/VERSION")"
+PDFIUM_BUILD="$(sed -n 's/^BUILD=//p' "$TMP/ios-device-arm64/VERSION")"
+[[ "$PDFIUM_V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::cannot read MAJOR/MINOR/BUILD from the iOS archive's VERSION" >&2; exit 1; }
 
 mkdir -p "$TMP/sim"
 lipo -create \
@@ -93,7 +100,7 @@ make_framework() {
         xcrun vtool -set-build-version ios 16.0 26.0 -replace \
             -output "$outdir/pdfium.framework/pdfium" "$outdir/pdfium.framework/pdfium"
     fi
-    cat > "$outdir/pdfium.framework/Info.plist" << 'PLIST'
+    cat > "$outdir/pdfium.framework/Info.plist" << PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -104,8 +111,8 @@ make_framework() {
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleName</key><string>pdfium</string>
     <key>CFBundlePackageType</key><string>FMWK</string>
-    <key>CFBundleShortVersionString</key><string>152.0.7934</string>
-    <key>CFBundleVersion</key><string>7934</string>
+    <key>CFBundleShortVersionString</key><string>$PDFIUM_V</string>
+    <key>CFBundleVersion</key><string>$PDFIUM_BUILD</string>
     <key>MinimumOSVersion</key><string>16.0</string>
 </dict>
 </plist>

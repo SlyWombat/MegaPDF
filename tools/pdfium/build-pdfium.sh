@@ -15,7 +15,9 @@
 # fetch scripts already understand.
 #
 # Environment:
-#   PDFIUM_BRANCH    Chromium branch to build (default chromium/7934, the app's pin)
+#   PDFIUM_BRANCH    Chromium branch to build (default below, the app's pin)
+#   PDFIUM_MAJOR     the Chrome milestone of that branch, for VERSION (required with any
+#                    other branch: chromiumdash fetch_milestones gives each pdfium_branch)
 #   BINARIES_COMMIT  pdfium-binaries commit to build with (default below)
 #   START_STEP       resume at a pdfium-binaries step, e.g. 5 to rebuild after editing
 #                    sources in <work-dir>/pdfium (patches are then not re-applied)
@@ -32,10 +34,22 @@ WORK=$1
 OS=$2
 CPU=$3
 ENVIRONMENT=${4:-}
-PDFIUM_BRANCH=${PDFIUM_BRANCH:-chromium/7934}
-# The pdfium-binaries tag that built our pinned release; its own build patches match
-# that Chromium branch (master's no longer apply to 7934).
-BINARIES_COMMIT=${BINARIES_COMMIT:-chromium/7934}
+# The pin (#875): the PDFium branch of a Chrome milestone Google serves on Stable or
+# Extended Stable, the only branches that get security merges. CLAUDE.md's standing rule
+# and tools/release-readiness.sh section 9c keep it there. A pdfium-binaries tag name
+# (chromium/7934 was one) is a weekly snapshot of upstream main, never a milestone branch.
+PIN_BRANCH=chromium/8195
+PIN_MAJOR=160
+PDFIUM_BRANCH=${PDFIUM_BRANCH:-$PIN_BRANCH}
+if [[ "$PDFIUM_BRANCH" == "$PIN_BRANCH" ]]; then
+    PDFIUM_MAJOR=${PDFIUM_MAJOR:-$PIN_MAJOR}
+else
+    PDFIUM_MAJOR=${PDFIUM_MAJOR:?set PDFIUM_MAJOR to the Chrome milestone of $PDFIUM_BRANCH}
+fi
+# pdfium-binaries tags only its weekly snapshots, so a milestone branch has no tag of its
+# own. Use the newest tag at or before the branch point: its build patches were written
+# for that tree, and were checked to apply to chromium/8195 (#875).
+BINARIES_COMMIT=${BINARIES_COMMIT:-chromium/8193}
 START_STEP=${START_STEP:-0}
 HERE=$(cd "$(dirname "$0")" && pwd)
 shopt -s nullglob
@@ -105,7 +119,7 @@ if [[ "$OS" == "win" ]]; then
 fi
 
 # pdfium-binaries writes staging/VERSION only when told the version.
-export PDFium_VERSION=${PDFIUM_VERSION:-152.0.${PDFIUM_BRANCH#chromium/}.0}
+export PDFium_VERSION=${PDFIUM_VERSION:-$PDFIUM_MAJOR.0.${PDFIUM_BRANCH#chromium/}.0}
 # pdfium-binaries' steps normally run as separate Actions steps that pick up the
 # environment and path files GitHub provides. Run in one step, build.sh only sources
 # those files, so nothing in them reaches gclient: without DEPOT_TOOLS_WIN_TOOLCHAIN=0
@@ -113,6 +127,9 @@ export PDFium_VERSION=${PDFIUM_VERSION:-152.0.${PDFIUM_BRANCH#chromium/}.0}
 # and fails. Point build.sh at its own local files and export what child processes need.
 export DEPOT_TOOLS_WIN_TOOLCHAIN=0
 env -u GITHUB_ENV -u GITHUB_PATH ./build.sh -b "$PDFIUM_BRANCH" -g "$START_STEP" "$OS" "$CPU" ${ENVIRONMENT:+"$ENVIRONMENT"}
+
+PDFIUM_COMMIT=$(git -C "${PDFium_SOURCE_DIR:-pdfium}" rev-parse HEAD)
+[[ "$PDFIUM_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::cannot read the PDFium commit from ${PDFium_SOURCE_DIR:-pdfium}" >&2; exit 1; }
 
 # What this build is: the Chromium build number plus a hash of the patch series, so a
 # binary can always be traced back to the exact patches it carries.
@@ -122,6 +139,9 @@ SERIES_HASH=$(cat ${PATCHES[@]+"${PATCHES[@]}"} ${UPSTREAMED[@]+"${UPSTREAMED[@]
     echo "MEGAPDF_PATCHES=$LEVEL"
     echo "MEGAPDF_SERIES=$SERIES_HASH"
     echo "BINARIES_COMMIT=$BINARIES_COMMIT"
+    # The exact upstream commit (#875): the branch head moves when Google merges a
+    # security fix into it, and release-readiness compares this with that head.
+    echo "PDFIUM_COMMIT=$PDFIUM_COMMIT"
 } >staging/VERSION.megapdf
 mv staging/VERSION.megapdf staging/VERSION
 

@@ -12,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       branch:
-        description: Chromium branch
+        description: Chromium branch (another branch than tools/pdfium/build-pdfium.sh's pin also needs PDFIUM_MAJOR there)
         required: false
-        default: chromium/7934
+        default: chromium/8195
       release:
         description: Publish the archives as a release of this repository
         type: boolean
