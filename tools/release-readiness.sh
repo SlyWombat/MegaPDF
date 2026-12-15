@@ -12,7 +12,8 @@
 #   --stores    the RELEASING.md section 4 read-backs: live version at Apple, Google,
 #               Microsoft, the APT repository and the Snap Store.
 #
-# Needs: git, gh (authenticated), python3. curl for --stores, ssh for --machines.
+# Needs: git, gh (authenticated), python3, and network access to chromiumdash.appspot.com and
+# pdfium.googlesource.com (section 9c). curl for --stores, ssh for --machines.
 # See docs/RELEASING.md section 0.
 set -u
 
@@ -362,6 +363,61 @@ if sw == "on" and not mini and recent:
 med = lambda w: f"{int(statistics.median(w))}s" if w else "n/a"
 print(f"OK\tlast {len(jobs)} build jobs: {len(mini)} on the mini (median wait {med(mini)}), {len(hosted)} hosted (median wait {med(hosted)})")
 ' "$SW")
+
+# ---------------------------------------------------------------- 9c. PDFium is current
+# Standing rule (Dave, 2026-12-15, #875): our PDFium is the branch of a Chrome milestone Google
+# still serves on Stable or Extended Stable, at that branch's newest commit. Google merges
+# security fixes only into those branches; a pdfium-binaries weekly tag (chromium/7934 was one)
+# never gets any.
+head_ "9c. PDFium is current (#875)"
+emit < <(python3 -I - "$ROOT" <<'PY'
+import json, pathlib, subprocess, sys, urllib.request
+root = pathlib.Path(sys.argv[1])
+vers = {}
+for f in sorted((root / "libs/pdfium").glob("*/VERSION")):
+    kv = dict(l.split("=", 1) for l in f.read_text().split() if "=" in l)
+    vers[f.parent.name] = kv
+builds = {kv.get("BUILD") for kv in vers.values()}
+if len(builds) != 1:
+    print("ATTENTION\tlibs/pdfium VERSION files disagree: " + ", ".join(f"{k}={v.get('BUILD')}" for k, v in vers.items()))
+ours = sorted(builds - {None})[0] if builds - {None} else None
+if not ours:
+    print("ATTENTION\tno BUILD= in libs/pdfium/*/VERSION"); sys.exit()
+def get(url):
+    with urllib.request.urlopen(url, timeout=20) as r: return json.load(r)
+try:
+    base = "https://chromiumdash.appspot.com/"
+    served = {}
+    for ch in ("Stable", "Extended"):
+        rel = get(base + f"fetch_releases?channel={ch}&platform=Windows&num=1")[0]
+        served[ch] = (int(rel["milestone"]), rel["version"])
+    branch = {int(m["milestone"]): m.get("pdfium_branch") for m in get(base + "fetch_milestones")}
+except Exception as e:
+    print(f"ATTENTION\tcould not read Chrome's release data from chromiumdash ({type(e).__name__}); PDFium currency not checked"); sys.exit()
+supported = {}
+for ch, (m, v) in served.items():
+    if branch.get(m): supported.setdefault(branch[m], []).append(f"{ch} M{m} ({v})")
+supported = {b: " and ".join(w) for b, w in supported.items()}
+want = ", ".join(f"chromium/{b} = {w}" for b, w in sorted(supported.items()))
+if ours not in supported:
+    print(f"ATTENTION\tPDFium chromium/{ours} is not a supported Chrome milestone branch, so it gets no security fixes; supported: {want}")
+    sys.exit()
+print(f"OK\tPDFium chromium/{ours} is {supported[ours]}")
+sha = vers[next(iter(vers))].get("PDFIUM_COMMIT")
+if not sha:
+    print(f"ATTENTION\tlibs/pdfium VERSION does not record PDFIUM_COMMIT, so new backports on chromium/{ours} cannot be detected")
+    sys.exit()
+try:
+    head = subprocess.run(["git", "ls-remote", "https://pdfium.googlesource.com/pdfium", f"refs/heads/chromium/{ours}"],
+                          capture_output=True, text=True, timeout=30).stdout.split()[0]
+except Exception as e:
+    print(f"ATTENTION\tcould not read the head of chromium/{ours} ({type(e).__name__})"); sys.exit()
+if head.startswith(sha) or sha.startswith(head):
+    print(f"OK\tbuilt from the newest commit of chromium/{ours} ({head[:12]})")
+else:
+    print(f"ATTENTION\tchromium/{ours} has moved to {head[:12]} since our build ({sha[:12]}): it may carry security merges; rebuild")
+PY
+)
 
 # ---------------------------------------------------------------- 10. machines
 if [ $MACHINES = 1 ]; then

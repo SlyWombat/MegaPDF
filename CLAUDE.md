@@ -20,6 +20,17 @@ A PDF reader and editor on five platforms over one shared C++ core.
 We build our own PDFium with a patch series (`MEGAPDF_PDFIUM_PATCHES` gates them at compile
 time). Do not assume upstream PDFium behaviour.
 
+**Keep PDFium current: a standing rule (Dave, 2026-12-15, #875).** Our PDFium must be the
+branch of a Chrome milestone that Google still serves on Stable or Extended Stable, built from
+that branch's newest commit. Only those branches get security fixes. A `bblanchon/pdfium-binaries`
+tag such as `chromium/7934` looks like one but is a weekly snapshot of upstream main and never
+gets any; we sat on one from July to December 2026 without noticing.
+
+- **When to check:** at the start of any work in `core/` or `tools/pdfium/`, and at every release.
+  `tools/release-readiness.sh` section 9c does the check.
+- **When to update:** if the check flags us, file the update as its own issue and put it in the
+  next release.
+
 **Platform-native conventions are a rule, not a preference.** Same goal on every platform, each
 in its own idiom. Never transplant a Windows pattern onto a Mac or a phone. A desktop checkbox
 and an Android bottom sheet can be the same feature done right twice.

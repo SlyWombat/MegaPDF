@@ -38,7 +38,8 @@ attention: `main` CI, open PRs, stale or orphaned `wip/*` branches and worktrees
 of the checkouts, the twelve version locations of §1's table (parsed from that table, so it
 cannot drift from it), the docs that name the shipped version, the open issues in the
 matching milestone (printed, never a failure: milestones are Dave's), the coverage map and
-the Mac mini CI runner (switched on, picking up jobs).
+the Mac mini CI runner (switched on, picking up jobs), and whether PDFium is on a
+Chrome-supported milestone branch at its newest commit (the standing rule in `CLAUDE.md`, #875).
 `--machines` adds the leftovers check on the Mac mini, kdocker2, kdocker3 and GPD-DAVE (§4's
 "machines left as found"); `--stores` adds §4's read-backs. `.github/workflows/readiness.yml`
 runs the plain check weekly and keeps one "Release readiness" issue in step with it. The aim
