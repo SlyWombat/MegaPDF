@@ -441,11 +441,16 @@ jobs:
       # that reads the scalable icon through gdk-pixbuf. Without the SVG loader the
       # build fails at its last step with "Unrecognized image file format", naming a
       # file that is a perfectly good SVG.
+      #
+      # cups-client is what check-deb.sh's --print-check needs, as in the job above. The
+      # .deb only Recommends it, and on a stock Ubuntu apt installs recommends, but the
+      # runner's apt did not: from image 20261129 lp was simply absent and the check
+      # went red on a change that never touched printing (#873's PR).
       - name: Packaging tools
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq flatpak flatpak-builder appstream \
-            desktop-file-utils dpkg-dev lintian librsvg2-common xvfb dbus
+            desktop-file-utils dpkg-dev lintian librsvg2-common xvfb dbus cups-client
 
       # The tree the job above built and published, rather than a second publish: the
       # package must wrap the artefact that was tested, not one that merely came from
