@@ -1,5 +1,50 @@
 # MegaPDF 2.5 — what's new
 
+This folder holds the copy for **2.5.1**, the release in progress (#879). The store tools read
+`docs/release-notes/2.5/` for both 2.5.0 and 2.5.1 (`msstore_submit.py` from `VERSION.rsplit`,
+`asc_publish.py`'s `ASC_NOTES_VERSION`, `gen_listing_copy.py`'s `NOTES_VERSION`), so 2.5.1's text
+replaced 2.5.0's here. 2.5.0's is in git history (`git show 977be14f:docs/release-notes/2.5/<file>`)
+and its record follows below.
+
+## 2.5.1 (draft, not yet released)
+
+A hotfix release. Dave set the wording on 2026-12-15 (#879, his answer "Use it"):
+
+| Channel | Says |
+|---|---|
+| Microsoft Store, App Store, Mac App Store, Google Play | the security line only |
+| Linux (AppStream `<release>`) | the security line, then arm64, then text matching Windows and Mac |
+
+> Security update: MegaPDF's PDF engine now includes the latest security fixes.
+>
+> MegaPDF now also runs on 64-bit ARM computers (arm64). *(Linux only)*
+>
+> Text that you copy, find or export on Linux now matches Windows and Mac. *(Linux only)*
+
+Behind each line:
+
+- **Security:** #875 (PR #877). PDFium moved from a July snapshot (`chromium/7934`), which never
+  received security fixes, to the Chrome 160 branch (`chromium/8195`) at its newest commit:
+  16 PDFium security fixes, 11 rated High, on every platform.
+- **arm64:** #871 (PR #872). The first release with an arm64 `.deb`, tarball, APT `binary-arm64` and Snap.
+- **Text on Linux:** #873 (PR #874). Text from documents whose fonts are not embedded differed on
+  Linux because of the system's substitute fonts; it now matches Windows and Mac. Checked on 513
+  public files, identical on all three (TESTING.md, #875's cross-platform check).
+
+`check_copy.py` changed with this release. Play's block is now the shared sentence exactly (2.5.0's
+led with the Android rotation fix). `linux.md` holds counted, derived blocks, one sentence per line,
+and the script writes them into the metainfo's `<release version="2.5.1">` entry; `--check` fails if
+the two drift.
+
+**Review.** Fable approved all twelve French and Spanish locale-sentences on 2026-12-15 (3 fr-CA,
+3 es-419, and the derived fr-FR and es-ES). Two optional French polishes it pre-approved were taken:
+*les derniers correctifs de sécurité* (reads equally well in Quebec and France) and *celui obtenu
+sous Windows et sur Mac* (the prepositions the 2.0 notes use). It ruled that the glossary's
+*sécurité* rule keeps the word off the signature feature and does not forbid a note about security
+fixes. `FR-REVIEW #879` and `ES-REVIEW #879` stay by design.
+
+## 2.5.0 (released)
+
 **Approved and released.** Live on 2.5.0: Google Play (vc 17), Linux (APT, `.deb`, tarball) and both CLI archives on 2026-11-16; Snap stable (revision 5) on 2026-11-17 UTC; iOS (build 37, released 2026-11-17T20:34Z) and Windows (2.5.0.0, submission 1152921505702432143) on 2026-11-17; Mac (build 2.5.0) on 2026-11-18. Release checklist #862. There are two things to say:
 
 - **On every channel:** the About link to the support page, which #730 added to all four apps (PR #850): Windows, the Avalonia app for Mac and Linux, iOS and Android.

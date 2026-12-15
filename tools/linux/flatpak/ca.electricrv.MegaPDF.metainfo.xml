@@ -285,8 +285,26 @@
     <!-- 2.5.1's date is the day the entry was written; make-release-tarball.sh
          refuses a top entry older than 30 days or in the future, so re-date it to the
          tag day if the tag comes later. The description is
-         docs/release-notes/2.5.1/linux.md's, added with the release copy (#879). -->
-    <release version="2.5.1" date="2026-12-15"/>
+         docs/release-notes/2.5/linux.md's, written by that folder's check_copy.py (#879). -->
+    <release version="2.5.1" date="2026-12-15">
+      <description>
+        <p>Security update: MegaPDF's PDF engine now includes the latest security fixes.</p>
+        <p>MegaPDF now also runs on 64-bit ARM computers (arm64).</p>
+        <p>Text that you copy, find or export on Linux now matches Windows and Mac.</p>
+        <p xml:lang="fr-CA">Mise à jour de sécurité : le moteur PDF de MegaPDF comprend maintenant les derniers correctifs de sécurité.</p>
+        <p xml:lang="fr-CA">MegaPDF fonctionne maintenant aussi sur les ordinateurs ARM 64 bits (arm64).</p>
+        <p xml:lang="fr-CA">Le texte que vous copiez, recherchez ou exportez sous Linux est maintenant identique à celui obtenu sous Windows et sur Mac.</p>
+        <p xml:lang="fr">Mise à jour de sécurité : le moteur PDF de MegaPDF comprend maintenant les derniers correctifs de sécurité.</p>
+        <p xml:lang="fr">MegaPDF fonctionne maintenant aussi sur les ordinateurs ARM 64 bits (arm64).</p>
+        <p xml:lang="fr">Le texte que vous copiez, recherchez ou exportez sous Linux est maintenant identique à celui obtenu sous Windows et sur Mac.</p>
+        <p xml:lang="es">Actualización de seguridad: el motor PDF de MegaPDF ahora incluye las correcciones de seguridad más recientes.</p>
+        <p xml:lang="es">MegaPDF ahora también funciona en equipos ARM de 64 bits (arm64).</p>
+        <p xml:lang="es">El texto que copias, buscas o exportas en Linux ahora coincide con el de Windows y Mac.</p>
+        <p xml:lang="es-ES">Actualización de seguridad: el motor PDF de MegaPDF ahora incluye las correcciones de seguridad más recientes.</p>
+        <p xml:lang="es-ES">MegaPDF ahora también funciona en equipos ARM de 64 bits (arm64).</p>
+        <p xml:lang="es-ES">El texto que copias, buscas o exportas en Linux ahora coincide con el de Windows y Mac.</p>
+      </description>
+    </release>
     <!-- 2.5.0's date is the day the entry was written; make-release-tarball.sh
          refuses a top entry older than 30 days or in the future, so re-date it to the
          tag day if the tag comes later. The description is

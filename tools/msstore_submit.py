@@ -75,7 +75,7 @@ LOGO_SIZE = (300, 300)
 OWNED_IMAGE_TYPES = ("Screenshot", LOGO_TYPE)
 
 CERT_NOTES = (
-    "MegaPDF 2.5.0 is a local PDF editor: no account, no sign-in, no network use. "
+    "MegaPDF 2.5.1 is a local PDF editor: no account, no sign-in, no network use. "
     "To try it, open any PDF with the toolbar's Open button (Ctrl+O), or double-click a "
     ".pdf once MegaPDF is the default app. Open a second PDF and it appears as a tab in "
     "the same window (Ctrl+W closes a tab). Click text to edit it, click an empty square "
@@ -94,9 +94,9 @@ CERT_NOTES = (
     "(Spain)); the choice changes only the app's own text. If a document already "
     "carries a digital signature, saving says the signature will no longer verify and "
     "offers to remove it; MegaPDF neither creates nor validates cryptographic "
-    "signatures. New in this version: the About section at the foot of Settings links "
-    "to the new support page (https://megapdf.ca/support/) and to the source code. "
-    "This update replaces the 2.4.0 x64 and ARM64 packages."
+    "signatures. New in this version: a security update of the PDF engine (PDFium) that "
+    "MegaPDF is built on; nothing a tester can see has changed since 2.5.0. "
+    "This update replaces the 2.5.0 x64 and ARM64 packages."
 )
 
 

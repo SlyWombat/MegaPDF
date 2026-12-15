@@ -115,9 +115,9 @@ Open a PDF from Files, Google Drive, Gmail or any app that hands one over — Me
 MegaPDF is deliberately simple: it doesn't bury you in toolbars. It opens, it fixes, it saves. Done.
 ```
 
-**Release notes** [500] (143) — 2.5, from `docs/release-notes/2.5/google-play.md`
+**Release notes** [500] (77) — 2.5, from `docs/release-notes/2.5/google-play.md`
 ```
-Turning your phone no longer reopens a different document; you stay on the one you're reading. About MegaPDF now links to the new support page.
+Security update: MegaPDF's PDF engine now includes the latest security fixes.
 ```
 
 ### Français (Canada) — `fr-CA`
@@ -174,9 +174,9 @@ Ouvrez un PDF depuis Fichiers, Google Drive, Gmail ou toute application qui en r
 MegaPDF est volontairement simple : il ne vous noie pas sous les barres d'outils. Il ouvre, il corrige, il enregistre. Terminé.
 ```
 
-**Release notes** [500] (194) — 2.5, from `docs/release-notes/2.5/google-play.md`
+**Release notes** [500] (107) — 2.5, from `docs/release-notes/2.5/google-play.md`
 ```
-Faire pivoter votre téléphone ne rouvre plus un autre document. Vous restez sur celui que vous lisez. La section À propos de MegaPDF comprend maintenant un lien vers la nouvelle page de soutien.
+Mise à jour de sécurité : le moteur PDF de MegaPDF comprend maintenant les derniers correctifs de sécurité.
 ```
 
 ### Français (France) — `fr-FR`
@@ -233,9 +233,9 @@ Ouvrez un PDF depuis Fichiers, Google Drive, Gmail ou toute application qui en r
 MegaPDF est volontairement simple : il ne vous noie pas sous les barres d'outils. Il ouvre, il corrige, il enregistre. Terminé.
 ```
 
-**Release notes** [500] (194) — 2.5, from `docs/release-notes/2.5/google-play.md`
+**Release notes** [500] (107) — 2.5, from `docs/release-notes/2.5/google-play.md`
 ```
-Faire pivoter votre téléphone ne rouvre plus un autre document. Vous restez sur celui que vous lisez. La section À propos de MegaPDF comprend maintenant un lien vers la nouvelle page de soutien.
+Mise à jour de sécurité : le moteur PDF de MegaPDF comprend maintenant les derniers correctifs de sécurité.
 ```
 
 ### Español (Latinoamérica) — `es-419`
@@ -292,9 +292,9 @@ Abre un PDF desde Archivos, Google Drive, Gmail o cualquier aplicación que te e
 MegaPDF es deliberadamente simple: no te entierra en barras de herramientas. Abre, corrige, guarda. Listo.
 ```
 
-**Release notes** [500] (172) — 2.5, from `docs/release-notes/2.5/google-play.md`
+**Release notes** [500] (110) — 2.5, from `docs/release-notes/2.5/google-play.md`
 ```
-Girar el teléfono ya no vuelve a abrir otro documento. Te quedas en el que estás leyendo. La sección Acerca de MegaPDF ahora incluye un enlace a la nueva página de soporte.
+Actualización de seguridad: el motor PDF de MegaPDF ahora incluye las correcciones de seguridad más recientes.
 ```
 
 ### Español (España) — `es-ES`
@@ -351,9 +351,9 @@ Abre un PDF desde Archivos, Google Drive, Gmail o cualquier aplicación que te e
 MegaPDF es deliberadamente simple: no te entierra en barras de herramientas. Abre, corrige, guarda. Listo.
 ```
 
-**Release notes** [500] (172) — 2.5, from `docs/release-notes/2.5/google-play.md`
+**Release notes** [500] (110) — 2.5, from `docs/release-notes/2.5/google-play.md`
 ```
-Girar el teléfono ya no vuelve a abrir otro documento. Te quedas en el que estás leyendo. La sección Acerca de MegaPDF ahora incluye un enlace a la nueva página de soporte.
+Actualización de seguridad: el motor PDF de MegaPDF ahora incluye las correcciones de seguridad más recientes.
 ```
 
 <!-- /copy-by-language -->

@@ -106,9 +106,9 @@ MegaPDF is deliberately simple: it doesn't bury you in toolbars. It opens, it fi
 pdf,sign,signature,fill,form,checkbox,esign,editor,search,document,annotate,fill and sign,reader
 ```
 
-**What's new** [4000] (48) — 2.5, from `docs/release-notes/2.5/app-store.md`
+**What's new** [4000] (77) — 2.5, from `docs/release-notes/2.5/app-store.md`
 ```
-About MegaPDF now links to the new support page.
+Security update: MegaPDF's PDF engine now includes the latest security fixes.
 ```
 
 **Screenshot captions** (optional overlay text) — iPhone 6.9", 9 files, in this order
@@ -201,9 +201,9 @@ MegaPDF est volontairement simple : il ne vous noie pas sous les barres d'outil
 pdf,signer,signature,remplir,formulaire,case,cocher,éditeur,recherche,document,annoter,lecture
 ```
 
-**What's new** [4000] (92) — 2.5, from `docs/release-notes/2.5/app-store.md`
+**What's new** [4000] (107) — 2.5, from `docs/release-notes/2.5/app-store.md`
 ```
-La section À propos de MegaPDF comprend maintenant un lien vers la nouvelle page de soutien.
+Mise à jour de sécurité : le moteur PDF de MegaPDF comprend maintenant les derniers correctifs de sécurité.
 ```
 
 **Screenshot captions** (optional overlay text) — iPhone 6.9", 9 files, in this order
@@ -296,9 +296,9 @@ MegaPDF est volontairement simple : il ne vous noie pas sous les barres d'outil
 pdf,signer,signature,remplir,formulaire,case,cocher,éditeur,recherche,document,annoter,lecture
 ```
 
-**What's new** [4000] (92) — 2.5, from `docs/release-notes/2.5/app-store.md`
+**What's new** [4000] (107) — 2.5, from `docs/release-notes/2.5/app-store.md`
 ```
-La section À propos de MegaPDF comprend maintenant un lien vers la nouvelle page de soutien.
+Mise à jour de sécurité : le moteur PDF de MegaPDF comprend maintenant les derniers correctifs de sécurité.
 ```
 
 **Screenshot captions** (optional overlay text) — iPhone 6.9", 9 files, in this order
@@ -391,9 +391,9 @@ MegaPDF es deliberadamente simple: no te entierra en barras de herramientas. Abr
 llenar,completar,formulario,casilla,editor,buscar,documento,anotar,lector,censurar,contrato
 ```
 
-**What's new** [4000] (82) — 2.5, from `docs/release-notes/2.5/app-store.md`
+**What's new** [4000] (110) — 2.5, from `docs/release-notes/2.5/app-store.md`
 ```
-La sección Acerca de MegaPDF ahora incluye un enlace a la nueva página de soporte.
+Actualización de seguridad: el motor PDF de MegaPDF ahora incluye las correcciones de seguridad más recientes.
 ```
 
 **Screenshot captions** (optional overlay text) — iPhone 6.9", 9 files, in this order
@@ -486,9 +486,9 @@ MegaPDF es deliberadamente simple: no te entierra en barras de herramientas. Abr
 rellenar,completar,formulario,casilla,editor,buscar,documento,anotar,lector,censurar,contrato
 ```
 
-**What's new** [4000] (82) — 2.5, from `docs/release-notes/2.5/app-store.md`
+**What's new** [4000] (110) — 2.5, from `docs/release-notes/2.5/app-store.md`
 ```
-La sección Acerca de MegaPDF ahora incluye un enlace a la nueva página de soporte.
+Actualización de seguridad: el motor PDF de MegaPDF ahora incluye las correcciones de seguridad más recientes.
 ```
 
 **Screenshot captions** (optional overlay text) — iPhone 6.9", 9 files, in this order

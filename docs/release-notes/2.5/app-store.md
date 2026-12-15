@@ -1,50 +1,45 @@
-# App Store (iPhone, iPad) — what's new, 2.5
+# App Store (iPhone, iPad) — what's new, 2.5.1
 
 App Store Connect → the iOS version → **What's New in This Version**, per localisation. Latin American Spanish is listed as `es-MX`: App Store Connect has no es-419. Limit **4000 characters**.
 
-Wording set by Dave on 2026-11-16 ("Just say linked to support page, no need for additional
-description"): one line, the About link to the support page added on every app by #730
-(PR #850). **Approved and released.** Live on 2.5.0: Google Play (vc 17), Linux (APT, `.deb`, tarball) and both CLI archives on 2026-11-16; Snap stable (revision 5) on 2026-11-17 UTC; iOS (build 37, released 2026-11-17T20:34Z) and Windows (2.5.0.0, submission 1152921505702432143) on 2026-11-17; Mac (build 2.5.0) on 2026-11-18. Release checklist #862. **`FR-REVIEW #730`, `ES-REVIEW #730`: the French and the
-Spanish below were reviewed.** Fable approved all six fr-CA and es-419 sentences, and the identical fr-FR and es-ES
-derivations, on 2026-11-16. Any change needs another Fable review; the markers stay by design. The France and Spain blocks are derived by
-`check_copy.py` in this folder: edit the Canadian or Latin American block, then run it.
+Wording set by Dave on 2026-12-15 for 2.5.1 (#879): one line on every channel, the PDF engine security update (PDFium moved to Chrome 160's branch, #875, PR #877). Linux adds two lines of its own, in [`linux.md`](linux.md). 2.5.0's text, the About link to the support page (#730), is in git history and in [`README.md`](README.md). **Draft for 2.5.1: not yet released.** **`FR-REVIEW #879`, `ES-REVIEW #879`: the French and the Spanish below were reviewed.** Fable approved all twelve locale-sentences on 2026-12-15, with two optional French polishes it pre-approved and which were taken (*les derniers correctifs*; *celui obtenu sous Windows et sur Mac*). Any change needs another Fable review; the markers stay by design. The France and Spain blocks are derived by `check_copy.py` in this folder: edit the Canadian or Latin American block, then run it.
 
 ## English (Canada) — `en-CA`
 
-**What's New** [4000] (48)
+**What's New** [4000] (77)
 
 ```
-About MegaPDF now links to the new support page.
+Security update: MegaPDF's PDF engine now includes the latest security fixes.
 ```
 
 ## Français (Canada) — `fr-CA`
 
-**Quoi de neuf** [4000] (92)
+**Quoi de neuf** [4000] (107)
 
 ```
-La section À propos de MegaPDF comprend maintenant un lien vers la nouvelle page de soutien.
+Mise à jour de sécurité : le moteur PDF de MegaPDF comprend maintenant les derniers correctifs de sécurité.
 ```
 
 ## Français (France) — `fr`
 
-**Quoi de neuf** [4000] (92)
+**Quoi de neuf** [4000] (107)
 
 ```
-La section À propos de MegaPDF comprend maintenant un lien vers la nouvelle page de soutien.
+Mise à jour de sécurité : le moteur PDF de MegaPDF comprend maintenant les derniers correctifs de sécurité.
 ```
 
 ## Español (Latinoamérica) — `es-MX`
 
-**Novedades** [4000] (82)
+**Novedades** [4000] (110)
 
 ```
-La sección Acerca de MegaPDF ahora incluye un enlace a la nueva página de soporte.
+Actualización de seguridad: el motor PDF de MegaPDF ahora incluye las correcciones de seguridad más recientes.
 ```
 
 ## Español (España) — `es-ES`
 
-**Novedades** [4000] (82)
+**Novedades** [4000] (110)
 
 ```
-La sección Acerca de MegaPDF ahora incluye un enlace a la nueva página de soporte.
+Actualización de seguridad: el motor PDF de MegaPDF ahora incluye las correcciones de seguridad más recientes.
 ```

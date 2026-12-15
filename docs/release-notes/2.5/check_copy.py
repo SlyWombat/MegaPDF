@@ -34,7 +34,8 @@ It then checks by code point, because U+00A0 and a plain space look the same:
   README): `tools/asc_publish.py` takes the last backticked word, `tools/msstore_submit.py`
   takes `xx-XX` codes, and `tools/gen_listing_copy.py` finds a section by the text of the
   heading before the dash;
-* the `<p>` lines of `linux.md` are the same sentences as the store blocks.
+* `linux.md`'s blocks open with the store sentence; since 2.5.1 (#879) they are derived and
+  counted like a store file and written into the metainfo's `<release>` entry for RELEASE.
 
 **No sync step.** 2.5.0 derives the folder `2.5`, which is this one, so the record and
 the folder the tools read are the same directory (see 2.3's script).
@@ -46,6 +47,7 @@ has no character limit.
 from __future__ import annotations
 
 import re
+from xml.sax.saxutils import escape as xml_escape
 import sys
 from pathlib import Path
 
@@ -72,6 +74,11 @@ STORES = {
                        "Español (Latinoamérica)": {"es-419"}, "Español (España)": {"es-ES"}},
 }
 LINUX = "linux.md"
+# linux.md's sections and the xml:lang each becomes in the metainfo ("" = no attribute).
+LINUX_LANGS = (("English", ""), ("Français (Canada)", "fr-CA"), ("Français (France)", "fr"),
+               ("Español (Latinoamérica)", "es"), ("Español (España)", "es-ES"))
+METAINFO = ROOT / "tools/linux/flatpak/ca.electricrv.MegaPDF.metainfo.xml"
+RELEASE = "2.5.1"
 
 HEADING = re.compile(r"^## (.*?)\s*$", re.M)
 # "**Label** [limit] (count)", a blank line, then the fenced block.
@@ -169,22 +176,38 @@ def check_code_points(text: str, name: str, codes: dict[str, set[str]], problems
                 problems.append(f"{where} contains U+00A0 or U+202F")
 
 
-def check_linux(store: str, name: str, problems: list[str]) -> None:
-    text = (HERE / name).read_text(encoding="utf-8")
-    want = {"": block_of(store, "English"), "fr-CA": block_of(store, "Français (Canada)"),
-            "fr": block_of(store, "Français (France)"),
-            "es": block_of(store, "Español (Latinoamérica)"),
-            "es-ES": block_of(store, "Español (España)")}
-    found = {m.group(1) or "": m.group(2) for m in
-             re.finditer(r'<p(?: xml:lang="([^"]+)")?>(.*?)</p>', text)}
-    if found != want:
-        for k in sorted(set(found) | set(want)):
-            if found.get(k) != want.get(k):
-                problems.append(f"{name}: <p xml:lang={k or '(none)'!r}> differs from the store block")
-    for ch, label in ((NBSP, "U+00A0"), (NNBSP, "U+202F")):
-        for k, v in found.items():
-            if ch in v and k.startswith("es"):
-                problems.append(f"{name}: Spanish <p> contains {label}")
+def metainfo_entry(linux: str) -> str:
+    """The metainfo's <release> element for RELEASE, built from linux.md's blocks: one <p>
+    per line, every language in turn, English first and without xml:lang."""
+    lines = ['    <release version="%s" date="%s">' % (RELEASE, "{date}"), "      <description>"]
+    for word, lang in LINUX_LANGS:
+        for sentence in block_of(linux, word).split("\n"):
+            attr = f' xml:lang="{lang}"' if lang else ""
+            lines.append(f"        <p{attr}>{xml_escape(sentence)}</p>")
+    lines += ["      </description>", "    </release>"]
+    return "\n".join(lines)
+
+
+def sync_metainfo(linux: str, problems: list[str]) -> str:
+    """The metainfo with its RELEASE entry carrying linux.md's sentences, date kept."""
+    text = METAINFO.read_text(encoding="utf-8")
+    m = re.search(r'    <release version="%s" date="([0-9-]+)"(?:/>|>.*?</release>)'
+                  % re.escape(RELEASE), text, re.S)
+    if not m:
+        problems.append(f"{METAINFO.name}: no <release version=\"{RELEASE}\"> entry")
+        return text
+    entry = metainfo_entry(linux).replace("{date}", m.group(1))
+    return text[:m.start()] + entry + text[m.end():]
+
+
+def check_linux(store: str, linux: str, problems: list[str]) -> None:
+    """linux.md's first line is the store sentence in each language; no Spanish line has
+    U+00A0 or U+202F (check_code_points covers the rest)."""
+    for word in ("English", "Français (Canada)", "Français (France)",
+                 "Español (Latinoamérica)", "Español (España)"):
+        shared = block_of(store, "English (Canada)" if word == "English" else word)
+        if block_of(linux, word).split("\n")[0] != shared:
+            problems.append(f"{LINUX}: the {word} block does not open with app-store.md's sentence")
 
 
 def report(text: str, name: str) -> None:
@@ -215,17 +238,25 @@ def main(argv: list[str]) -> int:
         check_code_points(text, name, codes, problems)
         report(text, name)
 
-    # One shared sentence per language on every channel. Google Play alone leads with the
-    # Android-only rotation fix (#826), so its block must END with the shared sentence.
+    # One shared sentence per language on every store (2.5.1: the security line, #879;
+    # 2.5.0's Play block led with an Android-only line, 2.5.1's does not).
     ref = texts["app-store.md"]
     for name, text in texts.items():
         for word in ("English", "Français (Canada)", "Español (Latinoamérica)"):
             shared = block_of(ref, "English (Canada)" if word == "English" else word)
-            mine = block_of(text, word)
-            ok = mine.endswith(" " + shared) if name == "google-play.md" else mine == shared
-            if not ok:
-                problems.append(f"{name}: the {word} block does not carry app-store.md's sentence as it should")
-    check_linux(ref, LINUX, problems)
+            if block_of(text, word) != shared:
+                problems.append(f"{name}: the {word} block is not app-store.md's sentence")
+
+    # Linux: the shared sentence, then its own lines, derived and counted like a store
+    # file, then written into the metainfo's RELEASE entry.
+    path = HERE / LINUX
+    linux = derive_store(path.read_text(encoding="utf-8"), LINUX, problems)
+    emit(path, linux)
+    check_code_points(linux, LINUX, dict(zip((w for w, _ in LINUX_LANGS),
+                                             ({c or "en"} for _, c in LINUX_LANGS))), problems)
+    report(linux, LINUX)
+    check_linux(ref, linux, problems)
+    emit(METAINFO, sync_metainfo(linux, problems))
 
     if problems:
         print("problems:\n  " + "\n  ".join(problems), file=sys.stderr)
