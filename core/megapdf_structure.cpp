@@ -424,8 +424,10 @@ U16 EncodeUtf16(const std::vector<unsigned int>& cps) {
 
 struct Char {
     unsigned int unicode = 0;
-    double l = 0, b = 0, r = 0, t = 0;                    // crop space, tight ink box (display/span bounds)
-    double loose_l = 0, loose_r = 0;                       // crop space, FPDFText_GetLooseCharBox (word-gap test)
+    double l = 0, b = 0, r = 0, t = 0;                    // crop space, the advance box (#873; ReadChars), else the
+                                                            // tight ink box when PDFium has no font metrics for it
+    double loose_l = 0, loose_r = 0;                       // crop space, the advance box (#873), else
+                                                            // FPDFText_GetLooseCharBox (word-gap test)
     double loose_t = 0, loose_b = 0;                       // ...its top/bottom, needed only for #363's
                                                             // rotation-aware BuildWords (a rotated box's
                                                             // leading corner along the advance is not always
@@ -877,6 +879,27 @@ void ReadChars(const megapdf_page* page, PageWork* out) {
             c.loose_t = c.t;
             c.loose_b = c.b;
         }
+#if MEGAPDF_PDFIUM_PATCHES >= 34
+        // #873: both boxes above depend on the glyph's outline, the ink box directly and the
+        // loose box because PDFium unions the ink onto it. For a font the document does not
+        // embed, the outline comes from whatever font this machine substitutes (Windows and
+        // macOS have Times New Roman and Arial; Linux falls back to PDFium's built-in fonts),
+        // so the same file gave different words, lines and columns on different machines:
+        // 94 of 513 public documents extracted differently on Linux than on Windows and macOS.
+        // The advance box is built only from what the document declares (the origin, the
+        // width from the font's width table, the font's ascent and descent, the matrix), so
+        // every geometric decision below is made on it whenever PDFium can build it. The ink
+        // and loose boxes stay only for a character with no font metrics, where PDFium has
+        // nothing else to offer.
+        FS_RECTF advance{};
+        if (FPDFText_GetCharAdvanceBox(tp, i, &advance)) {
+            const megapdf_rect adv = ToCropRect(page, advance.left, advance.bottom, advance.right, advance.top);
+            c.l = c.loose_l = adv.left;
+            c.r = c.loose_r = adv.right;
+            c.b = c.loose_b = adv.bottom;
+            c.t = c.loose_t = adv.top;
+        }
+#endif
         FPDF_PAGEOBJECT obj = FPDFText_GetTextObject(tp, i);
         const auto it = obj != nullptr ? obj_index.find(obj) : obj_index.end();
         c.object_index = it != obj_index.end() ? it->second : -1;

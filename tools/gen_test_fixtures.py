@@ -1215,6 +1215,73 @@ def gen_unused_tail():
     return build(objs)
 
 
+# #873: Times New Roman's advance widths (the font's own /Widths for codes 32-126), so the
+# fixture declares the same metrics a real document set in it does.
+_TNR_WIDTHS = [250, 333, 408, 500, 500, 833, 778, 180, 333, 333, 500, 564, 250, 333, 250, 278,
+               500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 278, 278, 564, 564, 564, 444,
+               921, 722, 667, 667, 722, 611, 556, 722, 722, 333, 389, 722, 611, 889, 722, 722,
+               556, 722, 667, 556, 611, 722, 722, 944, 722, 722, 611, 333, 278, 333, 469, 500,
+               333, 444, 500, 444, 500, 444, 333, 500, 500, 278, 278, 500, 278, 778, 500, 500,
+               500, 500, 333, 389, 278, 500, 500, 722, 500, 500, 444, 480, 200, 480, 541]
+
+
+def _tnr_width(text, size):
+    return sum(_TNR_WIDTHS[ord(ch) - 32] for ch in text) * size / 1000.0
+
+
+def gen_nonembedded():
+    """#873: text in a font the document does not embed, laid out on the layout's own thresholds.
+
+    The font is Times New Roman, named and measured but not embedded, which is how a great
+    many real documents (bank statements, government forms) are made. Every machine has to
+    stand in a font for it: Windows and macOS have Times New Roman, Linux falls back to
+    PDFium's built-in serif, and the two have different glyph outlines. Before #873 the
+    layout was built from boxes that include those outlines, so this file extracted
+    differently on Linux than on Windows and macOS.
+
+    Each page holds one footer, "Edition 04/01/24" then "Page 1 of 11" on the same baseline,
+    with the gap between them swept across the line-split threshold (twice the font size,
+    kLineSplitFontSizeFactor) in steps smaller than the difference between the two outlines.
+    One footer per page, so nothing else on the page can take part in the decision. The
+    expected text (core/tests/expected/nonembedded-fonts.txt) is the same on every platform.
+    """
+    objs = []
+    add = lambda b: (objs.append(b), len(objs))[1]
+
+    desc = add(b"<< /Type /FontDescriptor /FontName /TimesNewRomanPSMT /Flags 34 "
+               b"/FontBBox [-568 -307 2046 1040] /ItalicAngle 0 /Ascent 1040 /Descent -307 "
+               b"/CapHeight 662 /XHeight 448 /StemV 80 >>")
+    font = add(b"<< /Type /Font /Subtype /TrueType /BaseFont /TimesNewRomanPSMT "
+               b"/Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 126 /Widths [%s] "
+               b"/FontDescriptor %d 0 R >>"
+               % (b" ".join(b"%d" % w for w in _TNR_WIDTHS), desc))
+
+    size = 9.0
+    left = "Form I-751 Edition 04/01/24"
+    right = "Page %d of %d"
+    left_end = 72 + _tnr_width(left, size)
+    # Gaps from 15.05 to 21.05 pt in 0.1 pt steps, across the 18 pt threshold and never on it,
+    # so a last-bit difference in a platform's arithmetic cannot decide a case.
+    gaps = [15.05 + 0.1 * k for k in range(61)]
+    page_count = len(gaps)
+    pages_num = len(objs) + 2 * page_count + 1
+    kids = []
+    for n, gap in enumerate(gaps, start=1):
+        content = (b"BT /F1 9 Tf 72 36 Td (%s) Tj ET\n"
+                   b"BT /F1 9 Tf %.2f 36 Td (%s) Tj ET\n"
+                   % (left.encode("latin-1"), left_end + gap,
+                      (right % (n, page_count)).encode("latin-1")))
+        c = add(stream(b"", content))
+        kids.append(add(b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 612 72] "
+                        b"/Resources << /Font << /F1 %d 0 R >> >> /Contents %d 0 R >>"
+                        % (pages_num, font, c)))
+    pages = add(b"<< /Type /Pages /Kids [%s] /Count %d >>"
+                % (b" ".join(b"%d 0 R" % k for k in kids), page_count))
+    assert pages == pages_num
+    add(b"<< /Type /Catalog /Pages %d 0 R >>" % pages)
+    return build(objs)
+
+
 def main():
     outdir = sys.argv[1]
     os.makedirs(outdir, exist_ok=True)
@@ -1245,7 +1312,8 @@ def main():
                        ("pagecolours.pdf", gen_pagecolours()),
                        ("encrypted.pdf", gen_encrypted()),
                        ("secure-source.pdf", gen_secure_source()),
-                       ("unused-tail.pdf", gen_unused_tail())):
+                       ("unused-tail.pdf", gen_unused_tail()),
+                       ("nonembedded-fonts.pdf", gen_nonembedded())):
         path = os.path.join(outdir, name)
         with open(path, "wb") as f:
             f.write(data)

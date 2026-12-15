@@ -8386,6 +8386,23 @@ void test_write_text_goldens(const std::string& repo, const std::string& expecte
     for (const Case& c : cases) test_write_text_golden(c.name, c.path, expected_dir);
 }
 
+// #873: the same text on every machine for a document whose font is not embedded.
+// tools/gen_test_fixtures.py's nonembedded-fonts.pdf is set in Times New Roman, named and
+// measured but not embedded, with a footer whose two halves sit across the line-split
+// threshold in 0.1 pt steps. The font PDFium stands in for it differs by platform (Windows
+// and macOS have Times New Roman, Linux falls back to PDFium's built-in serif), and before
+// #873 the layout was built from glyph boxes that include its outlines. Measured with the
+// 2.5.0 CLI: Linux x64 kept all 61 footers on one line each, Windows x64 and macOS arm64 kept
+// 25 and split the other 36 (Windows and macOS agreeing with each other). There is one golden and
+// no tolerance, so every platform's CI leg (Linux x64 and arm64, Windows, macOS) has to
+// produce the same bytes, and a layout decision that depends on the substituted font fails here.
+void test_write_text_nonembedded_fonts(const std::string& fixtures, const std::string& expected_dir) {
+    check(MEGAPDF_PDFIUM_PATCHES >= 34,
+          "write_text nonembedded-fonts: built against PDFium with FPDFText_GetCharAdvanceBox (patch 0034)",
+          std::to_string(MEGAPDF_PDFIUM_PATCHES));
+    test_write_text_golden("nonembedded-fonts", fixtures + "/nonembedded-fonts.pdf", expected_dir);
+}
+
 // --------------------------------------------------------------------------
 // The Markdown writer (#142, #357): megapdf_write_text() with MEGAPDF_WRITE_MARKDOWN, over the
 // same fixtures the .blocks/.txt goldens use, same discipline: set
@@ -10902,6 +10919,7 @@ int main(int argc, char** argv) {
     test_structure_tiny_font_size(std::string(MEGAPDF_REPO_FIXTURES));
     test_structure_tagged_mutations(std::string(MEGAPDF_REPO_FIXTURES));
     test_write_text_goldens(std::string(MEGAPDF_REPO_FIXTURES), argv[4]);
+    test_write_text_nonembedded_fonts(argv[1], argv[4]);
     test_write_text_findability(argv[2]);
     test_write_markdown_goldens(std::string(MEGAPDF_REPO_FIXTURES), argv[4]);
     test_write_text_recognised(std::string(MEGAPDF_REPO_FIXTURES), argv[4]);
