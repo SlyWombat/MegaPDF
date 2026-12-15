@@ -204,11 +204,11 @@ sudo apt update</code></pre>
                anything it needs. Not sure which? <code>dpkg --print-architecture</code>
                prints <code>amd64</code> or <code>arm64</code>.</p>
             <ul>
-                <li>64-bit PC (amd64): <a href="https://github.com/SlyWombat/MegaPDF/releases/download/linux-v2.5.0/megapdf_2.5.0_amd64.deb">megapdf_2.5.0_amd64.deb</a></li>
-                <li>64-bit ARM, such as a Chromebook (arm64): <a href="https://github.com/SlyWombat/MegaPDF/releases/download/linux-v2.5.0/megapdf_2.5.0_arm64.deb">megapdf_2.5.0_arm64.deb</a></li>
+                <li>64-bit PC (amd64): <a href="https://github.com/SlyWombat/MegaPDF/releases/download/linux-v2.5.1/megapdf_2.5.1_amd64.deb">megapdf_2.5.1_amd64.deb</a></li>
+                <li>64-bit ARM, such as a Chromebook (arm64): <a href="https://github.com/SlyWombat/MegaPDF/releases/download/linux-v2.5.1/megapdf_2.5.1_arm64.deb">megapdf_2.5.1_arm64.deb</a></li>
             </ul>
-<pre><code>sudo apt install ./megapdf_2.5.0_amd64.deb</code></pre>
-            <p>(or <code>./megapdf_2.5.0_arm64.deb</code> on ARM.)</p>
+<pre><code>sudo apt install ./megapdf_2.5.1_amd64.deb</code></pre>
+            <p>(or <code>./megapdf_2.5.1_arm64.deb</code> on ARM.)</p>
             <div class="note">
                 <p><strong>This copy won't update itself.</strong> For updates, add the
                    repository as shown <a href="#apt">above</a>. It takes over this install
@@ -224,12 +224,12 @@ sudo apt update</code></pre>
             <p>Download the one for your computer (<code>uname -m</code> prints
                <code>x86_64</code> or <code>aarch64</code>):</p>
             <ul>
-                <li>64-bit PC (x86-64): <a href="https://github.com/SlyWombat/MegaPDF/releases/download/linux-v2.5.0/megapdf-linux-x64-2.5.0.tar.gz">megapdf-linux-x64-2.5.0.tar.gz</a></li>
-                <li>64-bit ARM (arm64): <a href="https://github.com/SlyWombat/MegaPDF/releases/download/linux-v2.5.0/megapdf-linux-arm64-2.5.0.tar.gz">megapdf-linux-arm64-2.5.0.tar.gz</a></li>
+                <li>64-bit PC (x86-64): <a href="https://github.com/SlyWombat/MegaPDF/releases/download/linux-v2.5.1/megapdf-linux-x64-2.5.1.tar.gz">megapdf-linux-x64-2.5.1.tar.gz</a></li>
+                <li>64-bit ARM (arm64): <a href="https://github.com/SlyWombat/MegaPDF/releases/download/linux-v2.5.1/megapdf-linux-arm64-2.5.1.tar.gz">megapdf-linux-arm64-2.5.1.tar.gz</a></li>
             </ul>
             <p>then, for the x86-64 one (use <code>arm64</code> in the names for ARM):</p>
-<pre><code>tar -xzf megapdf-linux-x64-2.5.0.tar.gz
-cd megapdf-linux-x64-2.5.0
+<pre><code>tar -xzf megapdf-linux-x64-2.5.1.tar.gz
+cd megapdf-linux-x64-2.5.1
 ./install.sh</code></pre>
             <p>That puts MegaPDF in <code>~/.local</code>, in your applications menu, and on
                your <code>PATH</code> as <code>megapdf</code> — and, for the command line,
@@ -255,9 +255,9 @@ cd megapdf-linux-x64-2.5.0
         <section class="way" id="checksums">
             <h2>Checksums</h2>
             <p>Each download on the
-               <a href="https://github.com/SlyWombat/MegaPDF/releases/tag/linux-v2.5.0">release page</a>
+               <a href="https://github.com/SlyWombat/MegaPDF/releases/tag/linux-v2.5.1">release page</a>
                has a <code>.sha256</code> file beside it. Save both in the same folder and run:</p>
-<pre><code>sha256sum -c megapdf_2.5.0_amd64.deb.sha256</code></pre>
+<pre><code>sha256sum -c megapdf_2.5.1_amd64.deb.sha256</code></pre>
             <p>(<code>_arm64</code> for the ARM downloads.)</p>
             <p>Packages from the APT repository<!--snap:live--> and the Snap Store<!--snap:soon snap:end-->
                are checked automatically.</p>

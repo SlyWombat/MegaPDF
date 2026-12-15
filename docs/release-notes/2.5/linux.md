@@ -1,33 +1,70 @@
-# Linux — what's new, 2.5
+# Linux — what's new, 2.5.1
 
 The Linux channel's what's new is a `<release>` entry in
-[`tools/linux/flatpak/ca.electricrv.MegaPDF.metainfo.xml`](../../../tools/linux/flatpak/ca.electricrv.MegaPDF.metainfo.xml),
-no character limit. Linux says the same as every other channel: the Avalonia app's About
-window gained the support link in #730, and that one binary serves Mac and Linux.
+[`tools/linux/flatpak/ca.electricrv.MegaPDF.metainfo.xml`](../../../tools/linux/flatpak/ca.electricrv.MegaPDF.metainfo.xml).
+AppStream sets no character limit; the `[4000]` below is nominal, there only so that
+`check_copy.py` counts and derives these blocks the way it does the store fields.
 
-Wording set by Dave on 2026-11-16 ("Just say linked to support page, no need for additional
-description"): one line, the About link to the support page added on every app by #730
-(PR #850). **Approved and released.** Live on 2.5.0: Google Play (vc 17), Linux (APT, `.deb`, tarball) and both CLI archives on 2026-11-16; Snap stable (revision 5) on 2026-11-17 UTC; iOS (build 37, released 2026-11-17T20:34Z) and Windows (2.5.0.0, submission 1152921505702432143) on 2026-11-17; Mac (build 2.5.0) on 2026-11-18. Release checklist #862. **`FR-REVIEW #730`, `ES-REVIEW #730`: the French and the
-Spanish below were reviewed.** Fable approved all six fr-CA and es-419 sentences, and the identical fr-FR and es-ES
-derivations, on 2026-11-16. Any change needs another Fable review; the markers stay by design. The paragraphs below are the store blocks' sentences, and
-`check_copy.py` fails if they drift from them.
+Wording set by Dave on 2026-12-15 for 2.5.1 (#879). Three sentences, one per line, each
+becoming one `<p>` in the metainfo:
 
-## What's new — the `<release>` entry to add
+1. the shared sentence every store carries, the PDF engine security update (#875, PR #877);
+2. Linux on arm64, new in this release (#871, PR #872);
+3. text on Linux now matching Windows and Mac (#873, PR #874).
 
-First in `<releases>`, above the 2.4.0 entry, in the same five paragraphs as 2.4.0's
-(English, `fr-CA`, `fr`, `es`, `es-ES`).
+2.5.0's entry, the About link to the support page (#730), stays in the metainfo below this
+one. **Draft for 2.5.1: not yet released.** **`FR-REVIEW #879`, `ES-REVIEW #879`: the French
+and the Spanish below were reviewed** by Fable on 2026-12-15, all twelve locale-sentences approved, with its two
+pre-approved French polishes taken. Any change needs another Fable review; the markers stay by design. The France and Spain blocks are derived by
+`check_copy.py`, which also fails unless the metainfo's 2.5.1 entry carries exactly these
+sentences, in this order, for each of its five languages.
 
-```xml
-    <release version="2.5.0" date="REPLACE-AT-TAG">
-      <description>
-        <p>About MegaPDF now links to the new support page.</p>
-        <p xml:lang="fr-CA">La section À propos de MegaPDF comprend maintenant un lien vers la nouvelle page de soutien.</p>
-        <p xml:lang="fr">La section À propos de MegaPDF comprend maintenant un lien vers la nouvelle page de soutien.</p>
-        <p xml:lang="es">La sección Acerca de MegaPDF ahora incluye un enlace a la nueva página de soporte.</p>
-        <p xml:lang="es-ES">La sección Acerca de MegaPDF ahora incluye un enlace a la nueva página de soporte.</p>
-      </description>
-    </release>
+## English — `en`
+
+**Release description** [4000] (205)
+
+```
+Security update: MegaPDF's PDF engine now includes the latest security fixes.
+MegaPDF now also runs on 64-bit ARM computers (arm64).
+Text that you copy, find or export on Linux now matches Windows and Mac.
 ```
 
-Nothing here has been applied to the metainfo; that happens at release time, per
-`docs/RELEASING.md`.
+## Français (Canada) — `fr-CA`
+
+**Description de la version** [4000] (309)
+
+```
+Mise à jour de sécurité : le moteur PDF de MegaPDF comprend maintenant les derniers correctifs de sécurité.
+MegaPDF fonctionne maintenant aussi sur les ordinateurs ARM 64 bits (arm64).
+Le texte que vous copiez, recherchez ou exportez sous Linux est maintenant identique à celui obtenu sous Windows et sur Mac.
+```
+
+## Français (France) — `fr`
+
+**Description de la version** [4000] (309)
+
+```
+Mise à jour de sécurité : le moteur PDF de MegaPDF comprend maintenant les derniers correctifs de sécurité.
+MegaPDF fonctionne maintenant aussi sur les ordinateurs ARM 64 bits (arm64).
+Le texte que vous copiez, recherchez ou exportez sous Linux est maintenant identique à celui obtenu sous Windows et sur Mac.
+```
+
+## Español (Latinoamérica) — `es`
+
+**Descripción de la versión** [4000] (264)
+
+```
+Actualización de seguridad: el motor PDF de MegaPDF ahora incluye las correcciones de seguridad más recientes.
+MegaPDF ahora también funciona en equipos ARM de 64 bits (arm64).
+El texto que copias, buscas o exportas en Linux ahora coincide con el de Windows y Mac.
+```
+
+## Español (España) — `es-ES`
+
+**Descripción de la versión** [4000] (264)
+
+```
+Actualización de seguridad: el motor PDF de MegaPDF ahora incluye las correcciones de seguridad más recientes.
+MegaPDF ahora también funciona en equipos ARM de 64 bits (arm64).
+El texto que copias, buscas o exportas en Linux ahora coincide con el de Windows y Mac.
+```
