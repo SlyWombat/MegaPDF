@@ -1,25 +1,3 @@
---- a/public/fpdf_transformpage.h
-+++ b/public/fpdf_transformpage.h
-@@ -111,6 +111,19 @@
-                                                         float* right,
-                                                         float* top);
- 
-+// Experimental API (MegaPDF patch series).
-+// Get the "UserUnit" entry from the page dictionary: the size of one default
-+// user space unit, in multiples of 1/72 inch (PDF 1.6).
-+//
-+// page - Handle to a page.
-+//
-+// Returns the page's UserUnit when it is a positive, finite number, and 1.0
-+// otherwise: when |page| is NULL, the entry is missing, or it holds anything
-+// else. The entry is read from the page dictionary only, as the specification
-+// does not make it inheritable. Page sizes, bounds and coordinates PDFium
-+// reports stay in user space units; multiply by this to get points.
-+FPDF_EXPORT float FPDF_CALLCONV FPDFPage_GetUserUnit(FPDF_PAGE page);
-+
- // Get "BleedBox" entry from the page dictionary.
- //
- // page   - Handle to a page.
 --- a/fpdfsdk/fpdf_transformpage.cpp
 +++ b/fpdfsdk/fpdf_transformpage.cpp
 @@ -6,6 +6,7 @@
@@ -28,9 +6,9 @@
  
 +#include <cmath>
  #include <memory>
+ #include <optional>
  #include <sstream>
- 
-@@ -174,6 +175,20 @@
+@@ -176,6 +177,20 @@ FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV FPDFPage_GetCropBox(FPDF_PAGE page,
                          top);
  }
  
@@ -51,3 +29,25 @@
  FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV FPDFPage_GetBleedBox(FPDF_PAGE page,
                                                           float* left,
                                                           float* bottom,
+--- a/public/fpdf_transformpage.h
++++ b/public/fpdf_transformpage.h
+@@ -111,6 +111,19 @@ FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV FPDFPage_GetCropBox(FPDF_PAGE page,
+                                                         float* right,
+                                                         float* top);
+ 
++// Experimental API (MegaPDF patch series).
++// Get the "UserUnit" entry from the page dictionary: the size of one default
++// user space unit, in multiples of 1/72 inch (PDF 1.6).
++//
++// page - Handle to a page.
++//
++// Returns the page's UserUnit when it is a positive, finite number, and 1.0
++// otherwise: when |page| is NULL, the entry is missing, or it holds anything
++// else. The entry is read from the page dictionary only, as the specification
++// does not make it inheritable. Page sizes, bounds and coordinates PDFium
++// reports stay in user space units; multiply by this to get points.
++FPDF_EXPORT float FPDF_CALLCONV FPDFPage_GetUserUnit(FPDF_PAGE page);
++
+ // Get "BleedBox" entry from the page dictionary.
+ //
+ // page   - Handle to a page.

@@ -1,7 +1,7 @@
 --- a/core/fxcodec/icc/icc_transform.cpp
 +++ b/core/fxcodec/icc/icc_transform.cpp
-@@ -81,8 +81,16 @@
-         COLORSPACE_SH(PT_Lab) | CHANNELS_SH(nSrcComponents) | BYTES_SH(0);
+@@ -86,8 +86,16 @@ std::unique_ptr<IccTransform> IccTransform::CreateTransformSRGB(
+                 CHANNELS_SH(nSrcComponents) | BYTES_SH(4);
      bLab = true;
    } else {
 +    // The profile's own colour space where lcms has a pixel type for it. With

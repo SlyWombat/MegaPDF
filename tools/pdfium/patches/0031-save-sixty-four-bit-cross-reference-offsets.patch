@@ -1,6 +1,6 @@
 --- a/core/fpdfapi/edit/cpdf_creator.cpp
 +++ b/core/fpdfapi/edit/cpdf_creator.cpp
-@@ -112,12 +112,44 @@
+@@ -113,12 +113,44 @@ bool FileBufferArchive::WriteBlock(pdfium::span<const uint8_t> buffer) {
    return true;
  }
  
@@ -51,7 +51,7 @@
  }
  
  }  // namespace
-@@ -413,8 +445,7 @@
+@@ -415,8 +447,7 @@ CPDF_Creator::Stage CPDF_Creator::WriteDoc_Stage3() {
        }
  
        while (i < j) {
@@ -61,7 +61,7 @@
            return Stage::kInvalid;
          }
        }
-@@ -454,8 +485,7 @@
+@@ -456,8 +487,7 @@ CPDF_Creator::Stage CPDF_Creator::WriteDoc_Stage3() {
  
        while (i < j) {
          objnum = new_obj_num_array_[i++];
@@ -71,8 +71,8 @@
            return Stage::kInvalid;
          }
        }
-@@ -469,13 +499,23 @@
-   DCHECK(stage_ >= Stage::kWriteTrailerAndFinish90);
+@@ -471,13 +501,23 @@ CPDF_Creator::Stage CPDF_Creator::WriteDoc_Stage4() {
+   DCHECK_GE(stage_, Stage::kWriteTrailerAndFinish90);
  
    bool bXRefStream = is_incremental_ && parser_->IsXRefStream();
 +  // The object number the cross-reference stream itself takes, decided once: the object
@@ -97,7 +97,7 @@
        return Stage::kInvalid;
      }
    }
-@@ -531,8 +571,11 @@
+@@ -533,8 +573,11 @@ CPDF_Creator::Stage CPDF_Creator::WriteDoc_Stage4() {
      }
    }
  
@@ -110,7 +110,7 @@
      return Stage::kInvalid;
    }
    if (is_incremental_) {
-@@ -554,55 +597,74 @@
+@@ -556,55 +599,74 @@ CPDF_Creator::Stage CPDF_Creator::WriteDoc_Stage4() {
        return Stage::kInvalid;
      }
    } else {
@@ -125,19 +125,7 @@
 -        }
 -        if (!archive_->WriteDWord(i) || !archive_->WriteString(" 1 ")) {
 -          return Stage::kInvalid;
-+    // The entries this cross-reference stream will carry, walked before anything is
-+    // written: the width of its offset field and its /Length both depend on the largest
-+    // offset among them, and /W and /Length are written before the stream data (#267).
-+    const bool from_object_offsets =
-+        is_incremental_ && parser_ && parser_->GetLastXRefOffset() == 0;
-+    auto for_each_entry = [&](auto&& fn) {
-+      if (from_object_offsets) {
-+        for (uint32_t i = 0; i < last_obj_num_; i++) {
-+          auto it = object_offsets_.find(i);
-+          if (it != object_offsets_.end()) {
-+            fn(i, it->second);
-+          }
-         }
+-        }
 -      }
 -      if (!archive_->WriteString("]/Length ") ||
 -          !archive_->WriteDWord(last_obj_num_ * 5) ||
@@ -160,7 +148,19 @@
 -        if (!archive_->WriteDWord(new_obj_num_array_[i]) ||
 -            !archive_->WriteString(" 1 ")) {
 -          return Stage::kInvalid;
--        }
++    // The entries this cross-reference stream will carry, walked before anything is
++    // written: the width of its offset field and its /Length both depend on the largest
++    // offset among them, and /W and /Length are written before the stream data (#267).
++    const bool from_object_offsets =
++        is_incremental_ && parser_ && parser_->GetLastXRefOffset() == 0;
++    auto for_each_entry = [&](auto&& fn) {
++      if (from_object_offsets) {
++        for (uint32_t i = 0; i < last_obj_num_; i++) {
++          auto it = object_offsets_.find(i);
++          if (it != object_offsets_.end()) {
++            fn(i, it->second);
++          }
+         }
 -      }
 -      if (!archive_->WriteString("]/Length ") ||
 -          !archive_->WriteDWord(count * 5) ||
@@ -171,16 +171,12 @@
 -        if (!OutputIndex(archive_.get(),
 -                         object_offsets_[new_obj_num_array_[i]])) {
 -          return Stage::kInvalid;
--        }
--      }
--    }
--    if (!archive_->WriteString("\r\nendstream")) {
 +      } else {
 +        for (uint32_t objnum : new_obj_num_array_) {
 +          auto it = object_offsets_.find(objnum);
 +          fn(objnum, it == object_offsets_.end() ? 0 : it->second);
-+        }
-+      }
+         }
+       }
 +      // And the stream itself, at the offset startxref is about to name. Upstream left it
 +      // out, so a reader was told /Size and shown nothing that high; qpdf reports the
 +      // file's object count as wrong (#267). Its number is above every other one here, so
@@ -224,7 +220,8 @@
 +    });
 +    if (!written) {
 +      return Stage::kInvalid;
-+    }
+     }
+-    if (!archive_->WriteString("\r\nendstream")) {
 +    // ... and endobj, which upstream never wrote either: it went from "endstream"
 +    // straight to "startxref", leaving the cross-reference stream an unterminated
 +    // indirect object. qpdf calls such a file damaged and rebuilds its table; so does

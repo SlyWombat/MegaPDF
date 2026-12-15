@@ -52,7 +52,7 @@
  struct CacheInfo {
    CacheInfo(uint32_t t, RetainPtr<const CPDF_Stream> stream)
        : time(t), pStream(std::move(stream)) {}
-@@ -185,6 +230,9 @@
+@@ -183,6 +228,9 @@ bool CPDF_PageImageCache::StartGetCachedBitmap(
    cur_find_cache_ = it != image_cache_.end();
    if (cur_find_cache_) {
      cur_image_cache_entry_ = it->second.get();
@@ -62,7 +62,7 @@
    } else {
      cur_image_cache_entry_ = std::make_unique<Entry>(std::move(pImage));
    }
-@@ -254,6 +302,7 @@
+@@ -252,6 +300,7 @@ CPDF_PageImageCache::Entry::~Entry() = default;
  
  void CPDF_PageImageCache::Entry::Reset() {
    cached_bitmap_.Reset();
@@ -70,7 +70,7 @@
    CalcSize();
  }
  
-@@ -279,6 +328,15 @@
+@@ -276,6 +325,15 @@ CPDF_DIB::LoadState CPDF_PageImageCache::Entry::StartGetCachedBitmap(
      return CPDF_DIB::LoadState::kSuccess;
    }
  
@@ -85,8 +85,8 @@
 +  max_size_required_ = max_size_required;
    cur_bitmap_ = image_->CreateNewDIB();
    CPDF_DIB::LoadState ret = cur_bitmap_.AsRaw<CPDF_DIB>()->StartLoadDIBBase(
-       true, pFormResources, pPageResources, bStdCS, eFamily, bLoadMask,
-@@ -319,6 +377,19 @@
+       true, pFormResources, pPageResources, eFamily, bLoadMask,
+@@ -316,6 +374,19 @@ void CPDF_PageImageCache::Entry::ContinueGetCachedBitmap(
    matte_color_ = cur_bitmap_.AsRaw<CPDF_DIB>()->GetMatteColor();
    cur_mask_ = cur_bitmap_.AsRaw<CPDF_DIB>()->DetachMask();
    time_count_ = pPageImageCache->GetTimeCount();
@@ -106,7 +106,7 @@
    if (cur_bitmap_->GetPitch() * cur_bitmap_->GetHeight() < kHugeImageSize) {
      cached_bitmap_ = MakeCachedImage(cur_bitmap_, /*realize_hint=*/true);
      cur_bitmap_.Reset();
-@@ -334,6 +405,33 @@
+@@ -331,6 +402,33 @@ void CPDF_PageImageCache::Entry::ContinueGetCachedBitmap(
    CalcSize();
  }
  
@@ -142,7 +142,7 @@
    if (cached_bitmap_) {
 --- a/core/fpdfapi/page/cpdf_pageimagecache.h
 +++ b/core/fpdfapi/page/cpdf_pageimagecache.h
-@@ -55,6 +55,9 @@
+@@ -54,6 +54,9 @@ class CPDF_PageImageCache {
      ~Entry();
  
      void Reset();
@@ -152,7 +152,7 @@
      uint32_t EstimateSize() const { return cache_size_; }
      uint32_t GetMatteColor() const { return matte_color_; }
      uint32_t GetTimeCount() const { return time_count_; }
-@@ -91,6 +94,10 @@
+@@ -89,6 +92,10 @@ class CPDF_PageImageCache {
      RetainPtr<CFX_DIBBase> cached_bitmap_;
      RetainPtr<CFX_DIBBase> cached_mask_;
      bool cached_set_max_size_required_ = false;
