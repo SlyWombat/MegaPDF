@@ -282,6 +282,11 @@
        tag build is where that is enforced (#254 A3) rather than left to whoever
        remembers. -->
   <releases>
+    <!-- 2.5.1's date is the day the entry was written; make-release-tarball.sh
+         refuses a top entry older than 30 days or in the future, so re-date it to the
+         tag day if the tag comes later. The description is
+         docs/release-notes/2.5.1/linux.md's, added with the release copy (#879). -->
+    <release version="2.5.1" date="2026-12-15"/>
     <!-- 2.5.0's date is the day the entry was written; make-release-tarball.sh
          refuses a top entry older than 30 days or in the future, so re-date it to the
          tag day if the tag comes later. The description is
