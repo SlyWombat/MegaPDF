@@ -7045,6 +7045,13 @@ void test_structure_goldens(const std::string& fixtures, const std::string& sche
         // axis's baseline test on every consecutive pair, so this fixture's golden would show
         // ten one-glyph words/paragraphs instead of the two five-letter ones below.
         {"vertical-cid", repo + "/structure/vertical-cid.pdf", 0, 0, 0},
+        // #873: the same page at 1 Tf in a 24x text matrix instead of 24 Tf, the other way
+        // producers write it (tools/gen_vertical_cid_scaled_fixture.py derives it from
+        // vertical-cid.pdf, so only the content stream differs). The first version of PDFium
+        // patch 0034 built a vertical character's advance box from the Tf size alone, so here
+        // every box was 1 unit square and "Hello" came apart into five one-letter words. Its
+        // golden must say exactly what vertical-cid's does; the loop below checks that too.
+        {"vertical-cid-scaled", repo + "/structure/vertical-cid-scaled.pdf", 0, 0, 0},
         // #482: the same writing direction at the level ABOVE words -- seven columns of an
         // ordinary simple font, read right to left (tools/gen_vertical_tbrl_fixture.py's own
         // comment has the shape and why it is not vertical-cid.pdf again). #451 made BuildWords
@@ -7075,6 +7082,11 @@ void test_structure_goldens(const std::string& fixtures, const std::string& sche
     for (const Case& c : cases) {
         test_structure_golden(c.name, c.path, c.first_page, c.page_count, c.flags, expected_dir, c.check_golden);
     }
+    // #873: a size set by the text matrix lays out exactly as the same size set by Tf.
+    const auto plain = read_file(expected_dir + "/vertical-cid.blocks");
+    const auto scaled = read_file(expected_dir + "/vertical-cid-scaled.blocks");
+    check(!plain.empty() && plain == scaled,
+          "structure vertical-cid-scaled: the golden is byte-for-byte vertical-cid's (1 Tf in a 24x matrix = 24 Tf)");
 }
 
 // --------------------------------------------------------------------------
@@ -7494,6 +7506,7 @@ void test_structure_no_stray_control_characters(const std::string& fixtures, con
         {"tiny-font-size", repo + "/structure/tiny-font-size.pdf", 0},
         {"tm-scaled-size", repo + "/structure/tm-scaled-size.pdf", 0},
         {"vertical-cid", repo + "/structure/vertical-cid.pdf", 0},
+        {"vertical-cid-scaled", repo + "/structure/vertical-cid-scaled.pdf", 0},
         {"vertical-tbrl", repo + "/structure/vertical-tbrl.pdf", 0},
         {"rotated-pages", repo + "/structure/rotated-pages.pdf", 0},
     };
