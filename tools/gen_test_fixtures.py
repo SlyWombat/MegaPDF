@@ -1239,11 +1239,17 @@ def gen_nonembedded():
     layout was built from boxes that include those outlines, so this file extracted
     differently on Linux than on Windows and macOS.
 
-    Each page holds one footer, "Edition 04/01/24" then "Page 1 of 11" on the same baseline,
-    with the gap between them swept across the line-split threshold (twice the font size,
-    kLineSplitFontSizeFactor) in steps smaller than the difference between the two outlines.
-    One footer per page, so nothing else on the page can take part in the decision. The
-    expected text (core/tests/expected/nonembedded-fonts.txt) is the same on every platform.
+    Each page holds one footer, "Form I-751 Edition 04/01/24" then "Page N of 61" on the same
+    baseline, with the gap between them swept across the line-split threshold (twice the font
+    size, kLineSplitFontSizeFactor) in 0.1 pt steps, smaller than the difference between the
+    two outlines. Two decisions turn on the boxes here: whether the footer is one block or two
+    (BuildLines' gap), and whether a second block on the same baseline continues the first
+    paragraph (AssignContinuation compares the two blocks' tops). On 2.5.0 the second one is
+    what differed: with the real Times New Roman, "Page N of 61"'s tallest ink sits a fraction
+    below "Form I-751 ...", so from the 27th footer on it became a paragraph of its own on
+    Windows and macOS and stayed joined on Linux. One footer per page, so nothing else on the
+    page takes part. The expected text (core/tests/expected/structure/nonembedded-fonts.txt)
+    is the same on every platform.
     """
     objs = []
     add = lambda b: (objs.append(b), len(objs))[1]
