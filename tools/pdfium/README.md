@@ -15,7 +15,7 @@ through that writer, so the apps ship a PDFium built from this patch series.
 | `0005-content-generator-regenerate-every-stream` | #125 | pages whose state spans several content streams |
 | `0006-content-generator-graphics-state` | #125 | the ExtGState an object was drawn under (soft masks, overprint, …); miter limit; flatness |
 | `0007-content-generator-ctm-between-streams` | #125 | a flip or scale a stream leaves open for the streams after it (upstream wrote the correction in the wrong order; superseded in our build by 0009, kept as the standalone upstream fix) |
-| `0008-content-generator-open-rectangles` | #125 | open four-cornered paths stay open (upstream wrote them as the closed `re`) |
+| `0008-content-generator-open-rectangles` | #125 | open four-cornered paths stay open (upstream wrote them as the closed `re`). Since chromium/8103 (M157) upstream finds the opposite corner through `CFX_Path::GetRectOppositeCorner()` (321be12a4, for rectangles with redundant points); the patch now asks it only of what `re` itself parses to, five points and closed (#875) |
 | `0009-content-generator-self-contained-streams` | #125 | exact geometry when state straddles streams: each regenerated stream starts and ends at the page CTM instead of threading it through float inverses |
 | `0010-save-with-new-security` | #131 | `FPDF_SaveAsCopyWithSecurity`: a copy encrypted with AES-256 (R6) under new user and owner passwords and permissions — upstream can only keep or remove security, and never wrote AES-256 owner entries |
 | `0011-font-has-glyph` | #130 | `FPDFFont_HasGlyph`: whether a font program has a real glyph (not .notdef, with an outline) for a character, which reading text back cannot show |
@@ -28,8 +28,8 @@ through that writer, so the apps ship a PDFium built from this patch series.
 | `0018-content-generator-text-clips` | #125 | glyphs used as a clip (`4`–`7 Tr`): every object drawn after them keeps the clip, written as the path PDFium clips to, the union of the glyph outlines with `W n` (upstream wrote only path clips, and the clipping text as its own object inside `q … Q`, so the clip ended there and an image drawn through a word covered the page; written back as text, the clip would come back as more text objects each time the page is parsed) |
 | `0019-content-generator-gray-colour` | #125 | DeviceGray colours stay `g`/`G`, and a regenerated page starts from `0 G 0 g`: upstream wrote gray as RGB, which changed the current colour space too, so a form drawn after the object that sets a colour by its components alone (`0.742 SC`) read them in RGB and its strokes changed colour |
 | `0020-icc-transform-real-colour-space` | #152 | render speed of CMYK and other ICC-profiled images: the transform to sRGB is built with the profile's own colour space instead of `PT_ANY`, so lcms precomputes it (with `PT_ANY` it cannot optimise, and every pixel ran the whole profile pipeline, several times slower); colours can move by a CLUT interpolation step |
-| `0021-dct-decode-at-reduced-size` | #152 | render speed of large JPEG images: when the render needs at most a quarter of the image's size, a `DCTDecode` image is decoded at 1/2, 1/4 or 1/8 with libjpeg's scaled IDCT, one level fewer than JPX already skips, so the stretch still starts from at least twice the pixels it needs (upstream always decoded, converted and stretched every source row); image masks, `FPDFImageObj_GetBitmap` and thumbnails keep full size |
-| `0022-dct-decode-full-size-fallback` | #152 | JPEGs libjpeg will not scale still draw: the decoder asks libjpeg for the reduced size before reporting it, and decodes at full size when libjpeg cannot give it (0021 failed the decode instead, so a lossless JPEG drawn at a quarter of its size or less did not load) |
+| `0021-dct-decode-at-reduced-size` | #152 | render speed of large JPEG images: when the render needs at most a quarter of the image's size, a `DCTDecode` image is decoded at 1/2, 1/4 or 1/8 with libjpeg's scaled IDCT, one level fewer than JPX already skips, so the stretch still starts from at least twice the pixels it needs; image masks, `FPDFImageObj_GetBitmap` and thumbnails keep full size. Upstream added its own reduced-size decode in chromium/7977 (M152, 5cebac774), skipping every level JPX skips and only for images whose size is a multiple of the MCU (padded edge blocks would darken the edge). Since #875 the patch is only our policy on top of it: one level fewer, and image masks at full size; upstream's MCU guard now applies to us too |
+| `0022-dct-decode-full-size-fallback` | #152 | JPEGs libjpeg will not scale still draw: the decoder asks libjpeg for the reduced size before reporting it, and decodes at full size when libjpeg cannot give it (0021 failed the decode instead, so a lossless JPEG drawn at a quarter of its size or less did not load). Upstream's reduced decode (chromium/7977, M152) has the same gap; since #875 the check sits in `LibjpegScanlineDecoder::InitDecode()` after upstream's MCU check |
 | `0023-page-user-unit` | #150 | `FPDFPage_GetUserUnit`: a page's `/UserUnit`, the size of its user space unit in points (PDF 1.6), read from the page dictionary and 1.0 when missing or invalid. Upstream has no accessor for it, so a page drawn in 2-point units showed at half size; the core scales every coordinate and size it reports and accepts by it |
 | `0024-parser-keep-large-streams-in-file` | #147 | memory for large documents: the document's parser keeps every stream of 64 KB or more backed by the file, read when it is used, instead of copying it into memory as it is parsed (upstream copied every stream, and the document holds every object it has parsed until it closes, so measuring the pages of a 2.5 GB document at open held 2.6 GB). Measured on `huge-2_5gb.pdf`: loading all 1,000 pages 15.9 s and 2.64 GB → 1.1 s and 18 MB. Streams in a memory-backed parser (object streams, FDF) are still copied; an encrypted stream is still decrypted into memory |
 | `0025-page-image-cache-reduced-huge-images` | #151 | render speed of huge images at every zoom after the first: when a render needs at most a quarter of the pixels of an image of 60 MB or more decoded, the page's image cache keeps an area-averaged copy at twice the device size, else 1.5 times, else the device size (the first under 96 MB) instead of the whole image. Upstream never realizes such an image, so the cache held a lazy decoder and every render inflated the whole stream again: 1.0–1.7 s per render of a 20,000 x 15,000 px Flate image at any zoom. A smaller render draws from the copy and keeps it; a larger one lets it go, decodes again and keeps a new copy. Measured on `huge-image-page.pdf` (Linux x64): first render unchanged, every later render 1.0–1.7 s → 80–330 ms; peak memory 452 → 530 MB, resident about 90 MB higher while the page is open. Corpus (4,263 documents, first and last page at 1,200, 2,000, 2,800 and 4,000 px): identical at 1,200 px; at larger sizes 5 documents with scanned or printed images differ, where the copy's area averaging removes the moiré that upstream's bilinear sampling of the whole image shows on halftone screens (up to 73 levels on at most 7% of pixels), and 200 px renders stay within 4 levels |
@@ -295,7 +295,7 @@ a. **A PDFium checkout at upstream `main`, on kdocker3**, in a throwaway Ubuntu 
 b. **One branch per change:** `git checkout -b megapdf-<NNNN>[-<part>]` from `origin/main`, then
    `patch -p1 < <MegaPDF>/tools/pdfium/patches/<NNNN>-....patch`. The patches carry `a/`/`b/`
    labels, so it is `-p1`. If it does not apply, rebase the change by hand: upstream `main` has
-   moved since `chromium/7934`. `patch` leaves `*.orig` files; delete them before committing.
+   moved since the pinned branch. `patch` leaves `*.orig` files; delete them before committing.
 
 c. **Split to Gerrit size.** One behaviour per change, under about 200 changed lines including
    the test. Split along the behaviours the patch's row in the first table lists. 0002 splits
@@ -359,8 +359,19 @@ i. **On merge**, an agent fills in the row: `Status: merged`, the upstream commi
 
 ### When the pin moves
 
-When `PDFIUM_BRANCH` moves to `chromium/MMMM` (its own task and issue, using the matching
-`bblanchon/pdfium-binaries` tag in `BINARIES_COMMIT`):
+The pin is the PDFium branch of a Chrome milestone Google still serves on Stable or Extended
+Stable (the standing rule in `CLAUDE.md`, #875): only those branches get security merges.
+`tools/release-readiness.sh` section 9c says when it has to move. Find the branch in
+chromiumdash's `fetch_milestones` (`pdfium_branch` of each milestone), never in
+`bblanchon/pdfium-binaries`' tag list: those tags (`chromium/7934` was one, our pin until
+#875) are weekly snapshots of upstream main and never receive a fix.
+
+When `PDFIUM_BRANCH` moves to `chromium/MMMM` (its own task and issue):
+
+0. In `build-pdfium.sh` set `PIN_BRANCH`, `PIN_MAJOR` (the milestone) and `BINARIES_COMMIT`
+   (the newest `bblanchon/pdfium-binaries` tag at or before MMMM; check that its source
+   patches apply to the branch, and read its `steps/07-stage.sh` diff for archive layout
+   changes the fetch scripts depend on). Move the workflow's `branch` default with them.
 
 1. Each patch whose row says `merged` with `First branch` at or below MMMM: `git mv NNNN-x.patch
    NNNN-x.upstreamed` and replace the content with the four-line marker. The row's last column
@@ -373,3 +384,7 @@ When `PDFIUM_BRANCH` moves to `chromium/MMMM` (its own task and issue, using the
    `.patch`, as in the partial rule above.
 4. Run the corpus diagnosis probe; no regressions allowed ("Writing a patch", step 5).
 5. Ship it as any PDFium release ("Shipping a release").
+6. Check security: list the PDFium and PDF fixes in the Chrome release notes since the old
+   pin, map each crbug to its PDFium commit (`git log --all --grep 'Bug:.*<id>'`), confirm the
+   new branch contains it, and that no patch removes a line it added. Record the table on the
+   issue (#875 has the first one).
