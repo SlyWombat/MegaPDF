@@ -307,6 +307,36 @@ FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
 FPDFText_GetLooseCharBox(FPDF_TEXTPAGE text_page, int index, FS_RECTF* rect);
 
 // Experimental API.
+// Function: FPDFText_GetCharAdvanceBox
+//          Get the box a character's advance occupies: from its origin along
+//          its width from the font's width table (/Widths, /W), between the
+//          descent and ascent the document declares in the font descriptor
+//          (/Descent, /Ascent; -200 and 800 thousandths of an em when it
+//          declares none, as for the standard 14 fonts), mapped through the
+//          character's matrix.
+// Parameters:
+//          text_page   -   Handle to a text page information structure.
+//                          Returned by FPDFText_LoadPage function.
+//          index       -   Zero-based index of the character.
+//          rect        -   Pointer to a FS_RECTF receiving the character box.
+// Return Value:
+//          On success, return TRUE and fill in |rect|. If |text_page| is
+//          invalid, if |index| is out of bounds, or if there is no font to
+//          measure the character with (a generated character, a font size of
+//          zero), then return FALSE, and the |rect| out parameter remains
+//          unmodified.
+// Comments:
+//          All positions are measured in PDF "user space".
+//          Unlike FPDFText_GetCharBox and FPDFText_GetLooseCharBox, the box
+//          never depends on a glyph's outline or on the font program's own
+//          metrics. For a font the document does not embed, both come from
+//          whatever font the platform substitutes, so those two boxes differ
+//          from one machine to the next; this one is the same everywhere.
+//
+FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
+FPDFText_GetCharAdvanceBox(FPDF_TEXTPAGE text_page, int index, FS_RECTF* rect);
+
+// Experimental API.
 // Function: FPDFText_GetMatrix
 //          Get the effective transformation matrix for a particular character.
 // Parameters:

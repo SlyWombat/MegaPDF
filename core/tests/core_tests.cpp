@@ -7045,6 +7045,13 @@ void test_structure_goldens(const std::string& fixtures, const std::string& sche
         // axis's baseline test on every consecutive pair, so this fixture's golden would show
         // ten one-glyph words/paragraphs instead of the two five-letter ones below.
         {"vertical-cid", repo + "/structure/vertical-cid.pdf", 0, 0, 0},
+        // #873: the same page at 1 Tf in a 24x text matrix instead of 24 Tf, the other way
+        // producers write it (tools/gen_vertical_cid_scaled_fixture.py derives it from
+        // vertical-cid.pdf, so only the content stream differs). The first version of PDFium
+        // patch 0034 built a vertical character's advance box from the Tf size alone, so here
+        // every box was 1 unit square and "Hello" came apart into five one-letter words. Its
+        // golden must say exactly what vertical-cid's does; the loop below checks that too.
+        {"vertical-cid-scaled", repo + "/structure/vertical-cid-scaled.pdf", 0, 0, 0},
         // #482: the same writing direction at the level ABOVE words -- seven columns of an
         // ordinary simple font, read right to left (tools/gen_vertical_tbrl_fixture.py's own
         // comment has the shape and why it is not vertical-cid.pdf again). #451 made BuildWords
@@ -7075,6 +7082,11 @@ void test_structure_goldens(const std::string& fixtures, const std::string& sche
     for (const Case& c : cases) {
         test_structure_golden(c.name, c.path, c.first_page, c.page_count, c.flags, expected_dir, c.check_golden);
     }
+    // #873: a size set by the text matrix lays out exactly as the same size set by Tf.
+    const auto plain = read_file(expected_dir + "/vertical-cid.blocks");
+    const auto scaled = read_file(expected_dir + "/vertical-cid-scaled.blocks");
+    check(!plain.empty() && plain == scaled,
+          "structure vertical-cid-scaled: the golden is byte-for-byte vertical-cid's (1 Tf in a 24x matrix = 24 Tf)");
 }
 
 // --------------------------------------------------------------------------
@@ -7494,6 +7506,7 @@ void test_structure_no_stray_control_characters(const std::string& fixtures, con
         {"tiny-font-size", repo + "/structure/tiny-font-size.pdf", 0},
         {"tm-scaled-size", repo + "/structure/tm-scaled-size.pdf", 0},
         {"vertical-cid", repo + "/structure/vertical-cid.pdf", 0},
+        {"vertical-cid-scaled", repo + "/structure/vertical-cid-scaled.pdf", 0},
         {"vertical-tbrl", repo + "/structure/vertical-tbrl.pdf", 0},
         {"rotated-pages", repo + "/structure/rotated-pages.pdf", 0},
     };
@@ -8384,6 +8397,23 @@ void test_write_text_goldens(const std::string& repo, const std::string& expecte
         {"tiny-font-size", repo + "/structure/tiny-font-size.pdf"},
     };
     for (const Case& c : cases) test_write_text_golden(c.name, c.path, expected_dir);
+}
+
+// #873: the same text on every machine for a document whose font is not embedded.
+// tools/gen_test_fixtures.py's nonembedded-fonts.pdf is set in Times New Roman, named and
+// measured but not embedded, with a footer whose two halves sit across the line-split
+// threshold in 0.1 pt steps. The font PDFium stands in for it differs by platform (Windows
+// and macOS have Times New Roman, Linux falls back to PDFium's built-in serif), and before
+// #873 the layout was built from glyph boxes that include its outlines. Measured with the
+// 2.5.0 CLI: Linux x64 kept all 61 footers on one line each, Windows x64 and macOS arm64 kept
+// 25 and split the other 36 (Windows and macOS agreeing with each other). There is one golden and
+// no tolerance, so every platform's CI leg (Linux x64 and arm64, Windows, macOS) has to
+// produce the same bytes, and a layout decision that depends on the substituted font fails here.
+void test_write_text_nonembedded_fonts(const std::string& fixtures, const std::string& expected_dir) {
+    check(MEGAPDF_PDFIUM_PATCHES >= 34,
+          "write_text nonembedded-fonts: built against PDFium with FPDFText_GetCharAdvanceBox (patch 0034)",
+          std::to_string(MEGAPDF_PDFIUM_PATCHES));
+    test_write_text_golden("nonembedded-fonts", fixtures + "/nonembedded-fonts.pdf", expected_dir);
 }
 
 // --------------------------------------------------------------------------
@@ -10902,6 +10932,7 @@ int main(int argc, char** argv) {
     test_structure_tiny_font_size(std::string(MEGAPDF_REPO_FIXTURES));
     test_structure_tagged_mutations(std::string(MEGAPDF_REPO_FIXTURES));
     test_write_text_goldens(std::string(MEGAPDF_REPO_FIXTURES), argv[4]);
+    test_write_text_nonembedded_fonts(argv[1], argv[4]);
     test_write_text_findability(argv[2]);
     test_write_markdown_goldens(std::string(MEGAPDF_REPO_FIXTURES), argv[4]);
     test_write_text_recognised(std::string(MEGAPDF_REPO_FIXTURES), argv[4]);

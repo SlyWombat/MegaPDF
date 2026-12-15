@@ -1,0 +1,235 @@
+--- a/core/fpdftext/cpdf_textpage.cpp
++++ b/core/fpdftext/cpdf_textpage.cpp
+@@ -21,6 +21,7 @@
+ #include "core/fpdfapi/page/cpdf_page.h"
+ #include "core/fpdfapi/page/cpdf_pageobject.h"
+ #include "core/fpdfapi/page/cpdf_textobject.h"
++#include "core/fpdfapi/parser/cpdf_array.h"
+ #include "core/fpdfapi/parser/cpdf_dictionary.h"
+ #include "core/fpdfapi/parser/cpdf_string.h"
+ #include "core/fpdftext/unicodenormalizationdata.h"
+@@ -279,6 +280,107 @@
+   return has_font ? text_object->GetFontSize() : kDefaultFontSize;
+ }
+ 
++// The ascent and descent the document declares for `font`, in glyph space
++// (thousandths of an em): /Ascent and /Descent in its font descriptor, or in
++// its descendant font's for a composite font. A document need not declare them
++// (the standard 14 fonts have no descriptor at all), and then a fixed 800 and
++// -200 stand in. Never the font program's own metrics: for a font the document
++// does not embed, the program is whatever the platform substitutes, so
++// CPDF_Font::GetTypeAscent() and GetFontBBox() differ from one machine to the
++// next (CheckFontMetrics() takes them from the substitute whenever /FontBBox is
++// missing, overwriting a declared /Ascent too).
++std::pair<int, int> GetDeclaredAscentDescent(const CPDF_Font* font) {
++  constexpr std::pair<int, int> kUndeclared = {800, -200};
++  RetainPtr<const CPDF_Dictionary> font_dict = font->GetFontDict();
++  if (!font_dict) {
++    return kUndeclared;
++  }
++  RetainPtr<const CPDF_Dictionary> descriptor =
++      font_dict->GetDictFor("FontDescriptor");
++  if (!descriptor) {
++    RetainPtr<const CPDF_Array> descendants =
++        font_dict->GetArrayFor("DescendantFonts");
++    RetainPtr<const CPDF_Dictionary> descendant =
++        descendants ? descendants->GetDictAt(0) : nullptr;
++    descriptor =
++        descendant ? descendant->GetDictFor("FontDescriptor") : nullptr;
++  }
++  if (!descriptor || !descriptor->KeyExist("Ascent") ||
++      !descriptor->KeyExist("Descent")) {
++    return kUndeclared;
++  }
++  int ascent = descriptor->GetIntegerFor("Ascent");
++  int descent = descriptor->GetIntegerFor("Descent");
++  // The same correction CPDF_Font::LoadFontDescriptor() makes.
++  if (descent > 10) {
++    descent = -descent;
++  }
++  if (ascent <= descent) {
++    return kUndeclared;
++  }
++  return {ascent, descent};
++}
++
++// The box the character's advance occupies: from its origin along its width
++// from the font's width table, between the descent and ascent the document
++// declares (GetDeclaredAscentDescent() above), mapped through the character's
++// matrix. It is built only from what the document declares, never from the
++// glyph's outline or the font program's metrics, so it is the same whichever
++// font stands in for one the document does not embed. std::nullopt when there
++// is no font to measure the character with.
++std::optional<CFX_FloatRect> GetAdvanceBounds(
++    const CPDF_TextPage::CharInfo& charinfo) {
++  const CPDF_TextObject* text_object = charinfo.text_object();
++  float font_size = GetFontSize(text_object);
++  if (!text_object || FXSYS_IsFloatZero(font_size) ||
++      charinfo.char_code() == CPDF_Font::kInvalidCharCode) {
++    return std::nullopt;
++  }
++
++  RetainPtr<CPDF_Font> font = text_object->GetFont();
++  bool is_vert_writing = font->IsVertWriting();
++  // Both branches build the box in the character's own space, around its origin
++  // mapped back through the inverse of its matrix, and map the box forward
++  // through the matrix at the end. `font_size` is the size set by Tf; a
++  // document that sets 1 Tf and scales the text matrix instead (a common way to
++  // write it) gets its scale from the matrix.
++  CFX_Matrix inverse_matrix = charinfo.matrix().GetInverse();
++  CFX_PointF original_origin = inverse_matrix.Transform(charinfo.origin());
++  if (is_vert_writing && font->IsCIDFont()) {
++    CPDF_CIDFont* cid_font = font->AsCIDFont();
++    uint16_t cid = cid_font->CIDFromCharCode(charinfo.char_code());
++
++    // The same box GetLooseBounds() builds for a vertical CID font, except
++    // that GetLooseBounds() builds it in page space and so leaves out the
++    // matrix: at 1 Tf in a 24x text matrix its box is 1 unit square.
++    CFX_Point16 vertical_origin = cid_font->GetVertOrigin(cid);
++    double offsetx = (vertical_origin.x - 500) * font_size / 1000.0;
++    double offsety = vertical_origin.y * font_size / 1000.0;
++    // Note that `vert_width` is generally negative, and then so is `height`.
++    int16_t vert_width = cid_font->GetVertWidth(cid);
++    double height = vert_width * font_size / 1000.0;
++
++    float left = original_origin.x + offsetx;
++    float right = left + font_size;
++    float top = original_origin.y + offsety;
++    float bottom = top + height;
++    return charinfo.matrix().TransformRect(
++        CFX_FloatRect(left, bottom, right, top));
++  }
++
++  const auto [ascent, descent] = GetDeclaredAscentDescent(font.Get());
++
++  // Compute `left` and `right` based on the individual character's `width`.
++  float width = text_object->GetCharWidth(charinfo.char_code());
++  float left = original_origin.x;
++  float right = original_origin.x + (is_vert_writing ? -width : width);
++
++  float bottom = original_origin.y + descent * font_size / 1000;
++  float top = original_origin.y + ascent * font_size / 1000;
++  return charinfo.matrix().TransformRect(
++      CFX_FloatRect(left, bottom, right, top));
++}
++
+ CFX_FloatRect GetLooseBounds(const CPDF_TextPage::CharInfo& charinfo) {
+   if (charinfo.char_box().IsEmpty()) {
+     return charinfo.char_box();
+@@ -363,6 +465,7 @@
+       char_box_(char_box),
+       matrix_(matrix),
+       text_object_(text_object) {
++  advance_char_box_ = GetAdvanceBounds(*this);
+   loose_char_box_ = GetLooseBounds(*this);
+ }
+ 
+@@ -589,6 +692,12 @@
+   return char_list_[index].loose_char_box();
+ }
+ 
++std::optional<CFX_FloatRect> CPDF_TextPage::GetCharAdvanceBounds(
++    size_t index) const {
++  CHECK_LT(index, char_list_.size());
++  return char_list_[index].advance_char_box();
++}
++
+ WideString CPDF_TextPage::GetPageText(int start, int count) const {
+   if (start < 0 || start >= CountChars() || count <= 0 || char_list_.empty() ||
+       text_buf_.IsEmpty()) {
+--- a/core/fpdftext/cpdf_textpage.h
++++ b/core/fpdftext/cpdf_textpage.h
+@@ -67,6 +67,9 @@
+ 
+     const CFX_FloatRect& char_box() const { return char_box_; }
+     const CFX_FloatRect& loose_char_box() const { return loose_char_box_; }
++    const std::optional<CFX_FloatRect>& advance_char_box() const {
++      return advance_char_box_;
++    }
+ 
+     const CFX_Matrix& matrix() const { return matrix_; }
+ 
+@@ -80,6 +83,7 @@
+     CFX_PointF origin_;
+     CFX_FloatRect char_box_;
+     CFX_FloatRect loose_char_box_;
++    std::optional<CFX_FloatRect> advance_char_box_;
+     CFX_Matrix matrix_;
+     UnownedPtr<CPDF_TextObject> text_object_;
+   };
+@@ -97,6 +101,7 @@
+   CharInfo& GetCharInfo(size_t index);
+   float GetCharFontSize(size_t index) const;
+   CFX_FloatRect GetCharLooseBounds(size_t index) const;
++  std::optional<CFX_FloatRect> GetCharAdvanceBounds(size_t index) const;
+ 
+   std::vector<CFX_FloatRect> GetRectArray(int start, int count) const;
+   int GetIndexAtPos(const CFX_PointF& point, const CFX_SizeF& tolerance) const;
+--- a/fpdfsdk/fpdf_text.cpp
++++ b/fpdfsdk/fpdf_text.cpp
+@@ -288,6 +288,26 @@
+   return true;
+ }
+ 
++FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
++FPDFText_GetCharAdvanceBox(FPDF_TEXTPAGE text_page, int index, FS_RECTF* rect) {
++  if (!rect) {
++    return false;
++  }
++
++  CPDF_TextPage* textpage = GetTextPageForValidIndex(text_page, index);
++  if (!textpage) {
++    return false;
++  }
++
++  std::optional<CFX_FloatRect> box = textpage->GetCharAdvanceBounds(index);
++  if (!box.has_value()) {
++    return false;
++  }
++
++  *rect = FSRectFFromCFXFloatRect(box.value());
++  return true;
++}
++
+ FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV FPDFText_GetMatrix(FPDF_TEXTPAGE text_page,
+                                                        int index,
+                                                        FS_MATRIX* matrix) {
+--- a/public/fpdf_text.h
++++ b/public/fpdf_text.h
+@@ -307,6 +307,36 @@
+ FPDFText_GetLooseCharBox(FPDF_TEXTPAGE text_page, int index, FS_RECTF* rect);
+ 
+ // Experimental API.
++// Function: FPDFText_GetCharAdvanceBox
++//          Get the box a character's advance occupies: from its origin along
++//          its width from the font's width table (/Widths, /W), between the
++//          descent and ascent the document declares in the font descriptor
++//          (/Descent, /Ascent; -200 and 800 thousandths of an em when it
++//          declares none, as for the standard 14 fonts), mapped through the
++//          character's matrix.
++// Parameters:
++//          text_page   -   Handle to a text page information structure.
++//                          Returned by FPDFText_LoadPage function.
++//          index       -   Zero-based index of the character.
++//          rect        -   Pointer to a FS_RECTF receiving the character box.
++// Return Value:
++//          On success, return TRUE and fill in |rect|. If |text_page| is
++//          invalid, if |index| is out of bounds, or if there is no font to
++//          measure the character with (a generated character, a font size of
++//          zero), then return FALSE, and the |rect| out parameter remains
++//          unmodified.
++// Comments:
++//          All positions are measured in PDF "user space".
++//          Unlike FPDFText_GetCharBox and FPDFText_GetLooseCharBox, the box
++//          never depends on a glyph's outline or on the font program's own
++//          metrics. For a font the document does not embed, both come from
++//          whatever font the platform substitutes, so those two boxes differ
++//          from one machine to the next; this one is the same everywhere.
++//
++FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
++FPDFText_GetCharAdvanceBox(FPDF_TEXTPAGE text_page, int index, FS_RECTF* rect);
++
++// Experimental API.
+ // Function: FPDFText_GetMatrix
+ //          Get the effective transformation matrix for a particular character.
+ // Parameters:

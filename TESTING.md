@@ -3025,6 +3025,30 @@ Every line above that is not zero reads the same on 2.4.0, on the same documents
 
 A fresh 2.4.0 pages run hit qpdf's 300 s `--check` limit once, on a 287 MB output that takes 153-168 s when re-measured. That limit belongs to the harness under load, not to MegaPDF (#868). Dave released with these known lines, as he did for 2.4.0.
 
+## #873 corpus batteries: layout from the advance box, 2026-12-15
+
+The structure and Markdown batteries ran on kdocker3 over the five corpora. They compared `linux-v2.5.0` (PDFium patch series 33) with PR #874 at `10fdaf9b` (series 34, `pdfium-7934-megapdf-7d7f65236054`). The two builds came from separate `git archive` trees and ran in throwaway `megapdf:dotnet` containers. The 2.5.0 run reproduces the published 2.5.0 numbers above exactly.
+
+| corpus | F1 2.5.0 | F1 #873 | τ 2.5.0 | τ #873 | pages F1 < 0.9 | crashed / hung | cmark failures |
+|---|---|---|---|---|---|---|---|
+| private | 0.999069 | 0.999080 | 0.951 | 0.953 | 33 → 33 | 0 / 0 | 0 |
+| public | 0.981815 | 0.981704 | 0.978 | 0.978 | 35 → 38 | 0 / 0 | 0 |
+| ca | 0.999938 | 0.999938 | 0.994 | 0.993 | 0 → 0 | 0 / 0 | 0 |
+| un | 0.999801 | 0.999802 | 0.967 | 0.968 | 8 → 8 | 0 / 0 | 0 |
+| vendor | 0.998199 | 0.998082 | 0.986 | 0.986 | 0 → 0 | 0 / 0 | 0 |
+
+- **What the change is for.** The same 513-document public subset was extracted on three machines:
+  - 2.5.0 gave different text on Linux x64 than on Windows x64 and macOS arm64 for 94 documents.
+  - #873 gives byte-identical text on all three for all 513.
+  - Linux and macOS used local builds; Windows used the CI build of `10fdaf9b`.
+- **public, the three new low pages.** All three are in CFR volumes (#498): two columns, 8 pt beside 7 pt, with a 12 pt gutter under the 16 pt line-split threshold.
+  - In 2.5.0 and in #873 alike, lines are joined across the gutter wherever their box centres overlap. Which pairs overlap moved when the box height stopped being the ink.
+  - The token loss is de-hyphenation joining a right-column `re-` to the next left-column word.
+  - Measured on page 59 of `CFR-2022-title26-vol1`; the detail is on #498.
+- **public, caught and fixed before this run.** The first version of patch 0034 built a vertical CID character's box from the Tf size alone. Three veraPDF composite-font documents (`1 Tf`, 12x matrix) came out as one-letter words. The fixed patch gives "Hello world" again, and `vertical-cid-scaled.pdf` is the regression case.
+- **vendor.** Four documents moved by 1-9 tokens each, all line-end hyphenation: "be- fore" now joins, "at- taching" no longer does. Nothing was lost.
+- **Where results are:** `tests/Private/stress/873-kdocker3/` (gitignored), with `out-base/` for 2.5.0 and `out-fixc/` for #873.
+
 ## Reporting
 
 For each issue: what you clicked, what you expected, what happened, and the PDF
