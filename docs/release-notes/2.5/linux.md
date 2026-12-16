@@ -13,7 +13,7 @@ becoming one `<p>` in the metainfo:
 3. text on Linux now matching Windows and Mac (#873, PR #874).
 
 2.5.0's entry, the About link to the support page (#730), stays in the metainfo below this
-one. **Draft for 2.5.1: not yet released.** **`FR-REVIEW #879`, `ES-REVIEW #879`: the French
+one. **Released with 2.5.1 on 2026-12-15.** **`FR-REVIEW #879`, `ES-REVIEW #879`: the French
 and the Spanish below were reviewed** by Fable on 2026-12-15, all twelve locale-sentences approved, with its two
 pre-approved French polishes taken. Any change needs another Fable review; the markers stay by design. The France and Spain blocks are derived by
 `check_copy.py`, which also fails unless the metainfo's 2.5.1 entry carries exactly these

@@ -3104,6 +3104,33 @@ All five batteries ran on kdocker3 over the five corpora: structure, Markdown, p
 
 **Where results are:** `tests/Private/stress/875-kdocker3/` (gitignored): `GATES.txt`, `PER-DOCUMENT.txt` and each run's battery logs.
 
+## Release 2.5.1 corpus batteries (#879), 2026-12-15
+
+All five batteries ran on kdocker3 over the five corpora: structure, Markdown, pages, edits and redaction. They compared the 2.5.1 release tree (`6fd1a6ba`; the release commit `726c1afd` adds only copy) with 2.5.0 (`d0f2b8bc`).
+- **What differs between the builds:** PDFium `chromium/7934` → `chromium/8195` (#875), and the core's character-advance boxes (#873).
+- **How:** each build is a `git archive` built in a throwaway `megapdf:dotnet` container, and the two ran side by side under the same load.
+- **Where results are:** `tests/Private/stress/release-2.5.1-kdocker3/` (gitignored), in `GATES.txt` and `PER-DOCUMENT.txt`.
+
+| corpus | F1 2.5.0 → 2.5.1 | τ | redacted / refused, 2.5.0 → 2.5.1 | leaked | changed outside | hung |
+|---|---|---|---|---|---|---|
+| private | 0.999069 → 0.999080 | 0.951 → 0.953 | 2581 / 1503 → **2990 / 1094** | 0 | 43 | 0 |
+| public | 0.981815 → 0.981698 | 0.978 | 1278 / 205 → 1279 / 204 | 8 | 0 | 1 |
+| ca | 0.999938 → 0.999938 | 0.994 → 0.993 | 65 / 69 → 65 / 69 | 1 | 0 | 0 |
+| un | 0.999801 → **0.999817** | 0.967 → 0.968 | 52 / 38 → 52 / 38 | 0 | 0 | 0 |
+| vendor | 0.998199 → 0.998082 | 0.986 | 9 / 17 → 9 / 17 | 0 | 0 | 0 |
+
+- **Gates:** 0 crashes and 0 hangs in structure, Markdown and pages on every corpus, and 0 cmark failures.
+- **Known lines:** every non-zero one reads the same on 2.5.0, on the same documents: #498 (public F1), #822 (leaks), #823 (the public hang), #825 (changed outside) and #445 (public's 9 "REFUSED, other" in pages).
+- **What moved** is what #873 and #875 measured in their own batteries, in the same direction and size:
+  - redaction: 430 private documents went from refused to ok, 21 from ok to refused (#875);
+  - vendor F1: the line-end hyphenation change (#873), above the 0.998 gate.
+- **Edits (`compare_runs.py`):** 30,057 edits compared, 7 changes, all public "same in_place → substituted": #875's ToUnicode case. No document's outcome changed.
+
+**Time (#704).**
+- Structure and Markdown take a median 1.08 to 1.17 times as long per document, by corpus. That is #873's, not #875's (#875's own run measured 0.99 to 1.01). Dave ruled to ship with it on 2026-12-15; the work is #881.
+- Private redaction took 1,482 s → 1,789 s, because it redacted 409 more documents.
+- The two large JPEG 2000 documents took 14.0 and 15.3 s → 16.6 and 18.7 s, one run each.
+
 ## Reporting
 
 For each issue: what you clicked, what you expected, what happened, and the PDF

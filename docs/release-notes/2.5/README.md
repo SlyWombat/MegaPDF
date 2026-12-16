@@ -1,12 +1,14 @@
 # MegaPDF 2.5 — what's new
 
-This folder holds the copy for **2.5.1**, the release in progress (#879). The store tools read
+This folder holds the copy for **2.5.1** (#879). The store tools read
 `docs/release-notes/2.5/` for both 2.5.0 and 2.5.1 (`msstore_submit.py` from `VERSION.rsplit`,
 `asc_publish.py`'s `ASC_NOTES_VERSION`, `gen_listing_copy.py`'s `NOTES_VERSION`), so 2.5.1's text
 replaced 2.5.0's here. 2.5.0's is in git history (`git show 977be14f:docs/release-notes/2.5/<file>`)
 and its record follows below.
 
-## 2.5.1 (draft, not yet released)
+## 2.5.1 (released)
+
+**Released.** Live on 2.5.1: Windows (2.5.1.0, submission 1152921505702724648), Google Play (vc 18), Linux (APT, `.deb`, tarball; amd64 and arm64), Snap stable (revision 6 amd64, revision 7 arm64) and both CLI archives on 2026-12-15; iOS (build 38, released 2026-12-16T05:13Z) and Mac (build 2.5.1) on 2026-12-16. Release checklist #879.
 
 A hotfix release. Dave set the wording on 2026-12-15 (#879, his answer "Use it"):
 
