@@ -168,7 +168,7 @@ packages on every commit.
 
 **Where the ARM64 package comes from.** Building it needs the MSVC ARM64 tools for
 `megapdf_core.dll` (`tools/build-core.ps1 -Arch arm64`; the Build Tools component "MSVC
-v143 - VS 2022 C++ ARM64/ARM64EC build tools"). GPD-DAVE doesn't have them, and adding them
+v143 - VS 2022 C++ ARM64/ARM64EC build tools"). Neither GPD-DAVE nor davebook-5 has been checked for them, and adding them
 needs an elevated Visual Studio Installer. So the upload package is the one CI builds:
 the `MegaPDF-store-packages` artifact of the `CI` run on the commit being shipped. That run
 builds from a clean checkout with the command above, which also rules out #166, and its
@@ -265,8 +265,11 @@ improve crash-report readability in Partner Center. Not a reason to install VS.
   click Yes. The report lands at `artifacts/store/wack-report.xml`, and `wack-done.marker`
   is written when it finishes. Rename the previous report first, because the runner deletes it.
   Delete the task afterwards.
-- To re-run WACK headlessly: build, sign a copy with the CurrentUser cert
-  `CN=AF0F2AB7-…` (thumbprint `606D40BABE571A55D85E2C0BD26AA17A40B5D9F3`), then run
+- WACK runs on **davebook-5** (#853; `docs/RELEASING.md` §2.6 has the commands and the switches
+  that let it replace the Store install there). The signing certificate is the one in
+  CurrentUser\My whose subject is the manifest's Publisher, `CN=AF0F2AB7-…`; `wack-cert.ps1`
+  makes it once per machine. (GPD-DAVE's had thumbprint `606D40BA…`; it went with that machine.)
+- To re-run WACK headlessly: sign a copy (`wack-prep.ps1`), then run
   `tools/windows-qa/wack-run.ps1` elevated (it temporarily trusts the cert + enables
   sideloading, runs appcert, reverts both). It used to live untracked in `artifacts/store/` and
   began by removing whatever MegaPDF package was installed; since #717 it backs up the person's

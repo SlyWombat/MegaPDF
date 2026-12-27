@@ -6,14 +6,25 @@
 # prompt raised from a WSL tool call dies when that call returns; a task in the
 # interactive session has no execution time limit and simply waits.
 #
+# The switches are passed on to wack-launch.ps1 and from there to wack-run.ps1. On
+# davebook-5 use -ReplaceStoreInstall -LeaveInstalled (#853, RELEASING.md 2.6).
+#
 # Keep this file ASCII-only: Windows PowerShell reads a .ps1 with no BOM as ANSI,
 # so a stray em dash breaks parsing with a misleading "Missing closing }".
+param(
+    [string]$Thumbprint,
+    [switch]$ReplaceStoreInstall,
+    [switch]$LeaveInstalled
+)
 $ErrorActionPreference = 'Stop'
 $task = 'MegaPDF WACK'
 
 Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
 
-$arg = '-NoProfile -ExecutionPolicy Bypass -File "D:\Projects\MegaPDF\tools\windows-qa\wack-launch.ps1"'
+$arg = '-NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $PSScriptRoot 'wack-launch.ps1') + '"'
+if ($Thumbprint) { $arg += " -Thumbprint $Thumbprint" }
+if ($ReplaceStoreInstall) { $arg += ' -ReplaceStoreInstall' }
+if ($LeaveInstalled) { $arg += ' -LeaveInstalled' }
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg
 
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" `

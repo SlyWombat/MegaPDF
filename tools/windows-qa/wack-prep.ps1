@@ -6,13 +6,21 @@
 # beside the SHA256SUMS naming the CI run. This script used to carry a hardcoded
 # path to a local 2.0.0.0 build directory, which is the thing 2.6 forbids.
 #
+# The signing certificate is the one whose subject is the manifest's Publisher
+# (wack-cert.ps1 makes it), or -Thumbprint. Its public half is exported beside
+# the package as wack-test.cer, for wack-run.ps1 to trust during the run (#853).
+#
 # Keep this file ASCII-only: Windows PowerShell reads a .ps1 with no BOM as ANSI,
 # so a stray em dash breaks string parsing with a misleading "Missing closing }".
 param(
-    [string]$Msix
+    [string]$Msix,
+    [string]$Thumbprint
 )
 $ErrorActionPreference = 'Stop'
-$store = 'D:\Projects\MegaPDF\artifacts\store'
+. (Join-Path $PSScriptRoot 'qa-safety.ps1')
+$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$store = Join-Path $repo 'artifacts\store'
+$cert = Get-QaSigningCert (Get-QaPublisher $repo) $Thumbprint
 
 if (-not $Msix) {
     $rc = Get-ChildItem $store -Directory -Filter 'rc-*' | Sort-Object Name -Descending | Select-Object -First 1
@@ -30,8 +38,10 @@ Remove-Item "$store\wack-done.marker", "$store\wack-report.xml", "$store\wack-ru
 
 Copy-Item $Msix "$store\wack-test.msix" -Force
 $signtool = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe'
-& $signtool sign /fd SHA256 /sha1 606D40BABE571A55D85E2C0BD26AA17A40B5D9F3 "$store\wack-test.msix" 2>&1 | Select-Object -Last 2
+& $signtool sign /fd SHA256 /sha1 $cert.Thumbprint "$store\wack-test.msix" 2>&1 | Select-Object -Last 2
+if ($LASTEXITCODE -ne 0) { throw "signtool failed ($LASTEXITCODE)" }
+$null = Export-Certificate -Cert $cert -FilePath "$store\wack-test.cer" -Type CERT
 
 $size = [math]::Round((Get-Item "$store\wack-test.msix").Length / 1MB, 1)
-Write-Host "wack-test.msix ready: $size MB"
+Write-Host "wack-test.msix ready: $size MB, signed by $($cert.Thumbprint)"
 Write-Host "  from: $Msix"
