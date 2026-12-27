@@ -14,9 +14,9 @@
 
 1. Preparation
 
-  1. a. Wash vegetables
+a. Wash vegetables
 
-  1. b. Chop vegetables
+b. Chop vegetables
 
 This paragraph demonstrates a hyphenated line ending that should join without a space.
 
