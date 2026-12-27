@@ -119,7 +119,7 @@ while IFS= read -r pdf; do
         fi
     fi
     rm -f "$mdfile"
-done < <(find "$CORPUS" -type f -name '*.pdf' -print | sort)
+done < <(find "$CORPUS" -type f -iname '*.pdf' -print | sort)
 
 elapsed=$(( $(date +%s) - started ))
 

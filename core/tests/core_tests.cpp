@@ -2877,6 +2877,11 @@ void test_redaction_fixtures(const char* dir) {
         {"text-rotated", {}, 0, "rotated text, whose glyph boxes reach well past their ink"},
         {"text-actualtext", {}, 0, "an /ActualText span"},
         {"text-doubled", {}, 0, "the #136 hidden copy drawn for fake bold"},
+        // #825: areas are on the page as displayed. The checker once turned them a second time.
+        {"page-rotate-90", {}, 0, "a page turned a quarter"},
+        {"page-rotate-180", {}, 0, "a page turned upside down"},
+        {"page-rotate-270", {}, 0, "a page turned three quarters"},
+        {"page-rotate-crop-unit", {}, 0, "a turned page with a CropBox origin and /UserUnit 2"},
         {"image-flate", {}, 0, "Flate pixels"},
         {"image-jpeg", {}, 0, "a baseline JPEG, re-encoded as Flate"},
         {"image-ccitt", {}, 0, "a CCITT Group 4 scan"},

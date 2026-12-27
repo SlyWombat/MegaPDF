@@ -3,7 +3,7 @@
 #
 #   tools/stress/corpus_coverage.sh <corpus-dir> <documents-visited> [--manifest <path>]
 #
-# Every battery in this directory enumerates its corpus with `find -type f -name '*.pdf'`
+# Every battery in this directory enumerates its corpus with `find -type f -iname '*.pdf'`
 # and prints how many documents it visited. For ten recorded runs that number was printed
 # alone -- "public 1,381" -- and nothing in the summary said what it was 1,381 *of*. The
 # public corpus's own manifest has 1,777 rows, so 396 of them had never been exercised by a
@@ -23,10 +23,9 @@
 #
 #   manifest rows            what the corpus is defined to be, from the committed manifest
 #   rows present on disk     what was actually staged (a staging gap -- #609's own subject)
-#   rows the *.pdf walk sees what the battery will measure (a tooling gap: the `.Pdf`
-#                            case-mismatched qpdf fixture every run since the second has
-#                            noted as "assumed / not verified" is exactly this, and it has
-#                            only ever been visible to somebody who went looking)
+#   rows the *.pdf walk sees what the battery will measure (a tooling gap: until #825 the
+#                            walk was case-sensitive, and 179 private `.PDF` files were in
+#                            no number at all)
 #
 # Stated exclusions: a corpus directory may hold EXCLUDED-FROM-THIS-CORPUS.tsv, one
 # `<manifest source>` TAB `<reason>` line per deliberately absent source. Those rows are
@@ -81,7 +80,7 @@ trap 'rm -rf "$WORK"' EXIT
 # is safer than editing it off afterwards -- a corpus root with a regex metacharacter in it
 # would survive this and not a sed.
 find "$CORPUS" -type f -printf '%P\n' 2>/dev/null | sort > "$WORK/ondisk"
-find "$CORPUS" -type f -name '*.pdf' -printf '%P\n' 2>/dev/null | sort > "$WORK/walk"
+find "$CORPUS" -type f -iname '*.pdf' -printf '%P\n' 2>/dev/null | sort > "$WORK/walk"
 
 awk -F'\t' -v ondisk="$WORK/ondisk" -v walk="$WORK/walk" -v excl="$EXCLUDES" \
     -v visited="$VISITED" -v manifest="$MANIFEST" '
@@ -133,7 +132,7 @@ END {
     printf "rows present on disk:  %s\n", commas(present)
     printf "rows the *.pdf walk reaches: %s  <- the population every measure below is over\n", commas(reachable)
     if (unreachable > 0) {
-        printf "  staged but not reached: %s -- find -name \"*.pdf\" does not match the name, so\n", commas(unreachable)
+        printf "  staged but not reached: %s -- find -iname \"*.pdf\" does not match the name, so\n", commas(unreachable)
         printf "                        these rows are in NO number this run prints:\n"
         for (i = 1; i <= nsrc; i++) if (unreach_src[srcorder[i]] > 0)
             printf "                          %-16s %4d\n", srcorder[i], unreach_src[srcorder[i]]
