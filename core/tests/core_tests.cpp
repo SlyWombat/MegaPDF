@@ -2888,6 +2888,11 @@ void test_redaction_fixtures(const char* dir) {
         // hunted for in the outline matched nothing, and a hyphen that stays had no glyph.
         {"hyphen-removed", {{0, 127, 692, 400, 718}}, 0, "a line-end hyphen inside the area, its word in a bookmark"},
         {"hyphen-kept", {}, 0, "a line-end hyphen that stays, in the run the area cuts"},
+        // #894: the area is where a person sees the word, 600 points up the page shown, though
+        // the word is 700 up in the file. The origin of the page is the box PDFium draws.
+        {"page-box-media", {{0, 125, 594, 268, 616}}, 0, "a MediaBox at 0,100 and no CropBox"},
+        {"page-box-inherited", {{0, 125, 594, 268, 616}}, 0, "a CropBox inherited from the page tree"},
+        {"page-box-oversize-crop", {{0, 125, 594, 268, 616}}, 0, "a CropBox larger than the MediaBox"},
         {"image-flate", {}, 0, "Flate pixels"},
         {"image-jpeg", {}, 0, "a baseline JPEG, re-encoded as Flate"},
         {"image-ccitt", {}, 0, "a CCITT Group 4 scan"},
