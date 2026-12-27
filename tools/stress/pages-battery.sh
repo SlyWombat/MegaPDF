@@ -382,7 +382,7 @@ started=$(date +%s)
 # be handed the path of the partner half the listing further along, wrapping around --
 # N == 0 produces no pairs, and N == 1 pairs the one document with itself, both safely (no
 # division by a zero JOBS/N, no partial pair possible: exactly two paths go in per document).
-mapfile -t FILES < <(find "$CORPUS" -type f -name '*.pdf' -print | sort)
+mapfile -t FILES < <(find "$CORPUS" -type f -iname '*.pdf' -print | sort)
 if [ "$LIMIT" -gt 0 ]; then FILES=("${FILES[@]:0:$LIMIT}"); fi
 N=${#FILES[@]}
 HALF=$(( N / 2 ))

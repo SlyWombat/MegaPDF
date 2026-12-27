@@ -23,10 +23,12 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #include "fpdf_annot.h"
@@ -40,7 +42,7 @@ namespace leakcheck {
 
 struct Area {
     int page_index;
-    double left, bottom, right, top;   // crop space, as the redaction marked it
+    double left, bottom, right, top;   // crop space: the page as displayed, as the redaction marked it
     // The pixels inside the marked area must be the redaction colour, and the page outside
     // must be unchanged. In between sits the part of a straddling glyph that came off with
     // it (see megapdf_redaction_applied_areas): neither covered nor left, and checked by
@@ -157,13 +159,14 @@ inline void CheckMetadataOutlineAnnots(FPDF_DOCUMENT doc, const std::string& can
         }
     }
 
-    // The outline, depth first.
+    // The outline, depth first. `seen` ends a loop of entries naming each other as /Next (#823).
     struct Walk {
         static void Go(FPDF_DOCUMENT doc, FPDF_BOOKMARK parent, const std::string& canary, std::vector<Finding>* out,
-                       int depth) {
+                       std::unordered_set<FPDF_BOOKMARK>* seen, int depth) {
             if (depth > 32) return;
             for (FPDF_BOOKMARK b = FPDFBookmark_GetFirstChild(doc, parent); b != nullptr;
                  b = FPDFBookmark_GetNextSibling(doc, b)) {
+                if (!seen->insert(b).second) break;
                 const unsigned long bytes = FPDFBookmark_GetTitle(b, nullptr, 0);
                 if (bytes > 2) {
                     std::vector<unsigned short> buf(bytes / 2 + 1, 0);
@@ -172,11 +175,12 @@ inline void CheckMetadataOutlineAnnots(FPDF_DOCUMENT doc, const std::string& can
                         out->push_back(Finding{"outline", "an outline entry still carries the canary"});
                     }
                 }
-                Go(doc, b, canary, out, depth + 1);
+                Go(doc, b, canary, out, seen, depth + 1);
             }
         }
     };
-    Walk::Go(doc, nullptr, canary, out, 0);
+    std::unordered_set<FPDF_BOOKMARK> seen;
+    Walk::Go(doc, nullptr, canary, out, &seen, 0);
 
     // Every annotation's strings: a field value, a note's contents, a tooltip.
     static const char* kAnnotKeys[] = {"V", "DV", "Contents", "T", "TU", "RC"};
@@ -288,8 +292,10 @@ inline bool CheckDecodedStreams(const std::string& pdf_path, const std::string& 
 
 // 5. The pixels inside each area are the redaction colour, and the page outside them is
 // unchanged. `original` may be NULL to check only the inside.
-// How far the redaction box's antialiased edge reaches, in points.
-constexpr double kEdgePt = 2.0;
+// How far the redaction box's antialiased edge reaches, in the render's own pixels. Not in
+// points: a page with a /UserUnit renders at fewer pixels to the displayed point, and a band
+// in points shrank there to less than the edge it is for (#825).
+constexpr double kEdgePx = 2.0;
 
 // The #118 guard's page budget: a change under this share of a page's pixels is accepted.
 constexpr double kRenderBudget = 0.0005;
@@ -367,71 +373,54 @@ inline bool CheckPixels(FPDF_DOCUMENT redacted, FPDF_DOCUMENT original, const st
         const unsigned char cg = static_cast<unsigned char>((colour >> 8) & 0xFF);
         const unsigned char cb = static_cast<unsigned char>(colour & 0xFF);
 
-        // The areas are projected INTO device space, once per page, rather than every pixel
-        // being projected out of it. FPDF_PageToDevice does what PDFium's own render does —
-        // /Rotate included, which a page renders by and a page's content does not live in.
-        // Mapping pixels back by hand treated a rotated page's 792 x 612 render as though
-        // it were its 612 x 792 content, and compared the wrong regions entirely.
-        FPDF_PAGE mapping = FPDF_LoadPage(redacted, i);
-        // An area arrives in crop space — user space less the CropBox origin, times the
-        // page's /UserUnit (#150) — because that is the space the core's API speaks.
-        // FPDF_PageToDevice speaks page space. Most pages make the two the same and hid the
-        // difference; a page whose CropBox is [0 382.1 612.1 1224.1] does not, and its mask
-        // landed 382 points down the page, so the redaction's own box counted as a change
-        // outside itself. Convert exactly as the core's InX/InY do.
-        double unit = 1.0;
-        double crop_x = 0.0, crop_y = 0.0;
-        if (mapping != nullptr) {
-            unit = FPDFPage_GetUserUnit(mapping);
+        // An area arrives in the space the core's API speaks: the page as it is displayed, in
+        // points, y up, with the CropBox origin, /Rotate (#439) and /UserUnit (#150) already
+        // applied. The render is that same page, so an area only has to be scaled and flipped.
+        // Do not send it through FPDF_PageToDevice: that takes user space and turns it by
+        // /Rotate, which turned every area on a rotated page twice, and reported 43 correct
+        // redactions as changed outside their marks (#825).
+        double points_w = 0.0, points_h = 0.0;
+        if (FPDF_PAGE sized = FPDF_LoadPage(redacted, i)) {
+            double unit = FPDFPage_GetUserUnit(sized);
             if (!(unit > 0.0)) unit = 1.0;
-            float cl = 0, cb = 0, cr2 = 0, ct = 0;
-            if (FPDFPage_GetCropBox(mapping, &cl, &cb, &cr2, &ct) && cr2 > cl && ct > cb) {
-                crop_x = cl;
-                crop_y = cb;
-            }
+            // GetPageWidth/Height are the displayed page's, in user space units.
+            points_w = FPDF_GetPageWidthF(sized) * unit;
+            points_h = FPDF_GetPageHeightF(sized) * unit;
+            FPDF_ClosePage(sized);
         }
         struct DeviceBox { int left, top, right, bottom; bool valid; };
         auto to_device = [&](double l, double b, double r, double t, double pad) -> DeviceBox {
             DeviceBox box{w, h, -1, -1, false};
-            if (mapping == nullptr) return box;
-            // The padding is in points, and crop space is points; the division takes it into
-            // user space units along with the coordinates, as the core's PaintBox does.
-            // Shrinking (a negative pad) past the middle would invert the box, and the
-            // min/max below would hide that by putting it back the right way round and
-            // wider than the area. Such an area is all edge, and has no inside at all.
-            if (pad < 0.0 && (r + pad <= l - pad || t + pad <= b - pad)) return box;
-            const double xs[2] = {(l - pad) / unit + crop_x, (r + pad) / unit + crop_x};
-            const double ys[2] = {(b - pad) / unit + crop_y, (t + pad) / unit + crop_y};
-            for (double x : xs) {
-                for (double y : ys) {
-                    int dx = 0, dy = 0;
-                    if (!FPDF_PageToDevice(mapping, 0, 0, w, h, 0, x, y, &dx, &dy)) return box;
-                    box.left = (std::min)(box.left, dx);
-                    box.right = (std::max)(box.right, dx);
-                    box.top = (std::min)(box.top, dy);
-                    box.bottom = (std::max)(box.bottom, dy);
-                    box.valid = true;
-                }
-            }
+            if (!(points_w > 0.0) || !(points_h > 0.0)) return box;
+            // Shrinking (a negative pad) past the middle would invert the box. Such an area is
+            // all edge, and has no inside at all.
+            const double sx = w / points_w, sy = h / points_h;
+            const double x0 = l * sx - pad, x1 = r * sx + pad;
+            const double y0 = h - t * sy - pad, y1 = h - b * sy + pad;
+            if (pad < 0.0 && (x1 <= x0 || y1 <= y0)) return box;
+            box.left = static_cast<int>(std::floor(x0));
+            box.right = static_cast<int>(std::ceil(x1));
+            box.top = static_cast<int>(std::floor(y0));
+            box.bottom = static_cast<int>(std::ceil(y1));
+            box.valid = true;
             return box;
         };
         std::vector<DeviceBox> inside_boxes, edge_boxes;
         for (const Area& a : page_areas) {
-            inside_boxes.push_back(to_device(a.left, a.bottom, a.right, a.top, -kEdgePt));
-            edge_boxes.push_back(to_device(a.left, a.bottom, a.right, a.top, kEdgePt));
+            inside_boxes.push_back(to_device(a.left, a.bottom, a.right, a.top, -kEdgePx));
+            edge_boxes.push_back(to_device(a.left, a.bottom, a.right, a.top, kEdgePx));
             if (a.has_affected()) {
                 edge_boxes.push_back(to_device(a.affected_left, a.affected_bottom, a.affected_right,
-                                               a.affected_top, kEdgePt));
+                                               a.affected_top, kEdgePx));
             }
         }
-        if (mapping != nullptr) FPDF_ClosePage(mapping);
 
         auto covers = [](const DeviceBox& box, int x, int y) {
             return box.valid && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
         };
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
-                // The box's own edge is antialiased, so a band of kEdgePt points either side
+                // The box's own edge is antialiased, so a band of kEdgePx pixels either side
                 // of every boundary counts as neither inside nor outside: a pixel there is
                 // the edge being drawn, not content leaking or content lost. The same band
                 // covers where a straddling glyph took its own outside part with it.

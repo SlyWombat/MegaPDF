@@ -26,9 +26,17 @@ The fixtures, and what each is for:
   form-xobject.pdf       one form XObject drawn on two pages, the canary inside it
   form-field.pdf         an AcroForm text field whose value is the canary
   link.pdf               a link annotation whose URI carries the canary
+  outline-*.pdf          damaged outlines: entries naming each other as /Next, with and
+                         without the canary in a title, and a child whose /First is its
+                         own parent (#823)
+  hyphen-*.pdf           a line that ends in a hyphen with another line below it, which
+                         PDFium reads back as U+0002: the hyphen in the area, with the
+                         word in a bookmark; and the hyphen left standing beside it (#824)
   metadata.pdf           the canary in /Info and in the XMP packet
   vector-canary.pdf      the canary drawn as filled vector paths, no text at all
   vector-straddle.pdf    a rule crossing the area, which must be clipped not dropped
+  page-rotate-*.pdf      the canary off-centre on a page with /Rotate 90, 180 and 270, and
+                         on one that also has a CropBox origin and /UserUnit 2 (#825)
 
 Deterministic: the same bytes every run, so the committed expectations hold.
 """
@@ -104,18 +112,95 @@ def bilevel_bytes(rows):
 # Text fixtures
 # --------------------------------------------------------------------------
 
-def _one_page(content, extra_resources=b"", media=b"[0 0 612 792]"):
+def _one_page(content, extra_resources=b"", media=b"[0 0 612 792]", page_extra=b""):
     objs = []
     add = lambda b: (objs.append(b), len(objs))[1]
     font = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
     body = add(stream(b"", content))
     pages_num = len(objs) + 2
     page = add(b"<< /Type /Page /Parent %d 0 R /MediaBox %s /Resources << /Font << /F1 %d 0 R >> %s >> "
-               b"/Contents %d 0 R >>" % (pages_num, media, font, extra_resources, body))
+               b"%s/Contents %d 0 R >>" % (pages_num, media, font, extra_resources, page_extra, body))
     pages = add(b"<< /Type /Pages /Kids [%d 0 R] /Count 1 >>" % page)
     assert pages == pages_num
     add(b"<< /Type /Catalog /Pages %d 0 R >>" % pages)
     return build(objs)
+
+
+def _rotated(page_extra):
+    # Off-centre both ways, so an area mapped without the turn, or with it twice, lands on
+    # bare paper. The second line gives the outside of the area something to lose.
+    return _one_page(b"BT /F1 18 Tf 72 700 Td (KEEP CANARY-42-XYZ KEEP) Tj ET\n"
+                     b"BT /F1 18 Tf 200 300 Td (KEEP) Tj ET\n", page_extra=page_extra)
+
+
+def gen_page_rotate_90():
+    return _rotated(b"/Rotate 90 ")
+
+
+def gen_page_rotate_180():
+    return _rotated(b"/Rotate 180 ")
+
+
+def gen_page_rotate_270():
+    return _rotated(b"/Rotate 270 ")
+
+
+def gen_page_rotate_crop_unit():
+    return _rotated(b"/Rotate 90 /CropBox [36 100 500 760] /UserUnit 2 ")
+
+
+def _outline(first, second):
+    # One page, then an outline of two entries whose links are given as they stand: object 5
+    # is the outline root, 6 and 7 the entries.
+    content = b"BT /F1 18 Tf 72 700 Td (KEEP CANARY-42-XYZ KEEP) Tj ET\n"
+    return build([
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        stream(b"", content),
+        b"<< /Type /Page /Parent 4 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R >> >> "
+        b"/Contents 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Outlines /First 6 0 R /Last 7 0 R /Count 2 >>",
+        first,
+        second,
+        b"<< /Type /Catalog /Pages 4 0 R /Outlines 5 0 R >>",
+    ])
+
+
+def gen_outline_next_loop():
+    return _outline(b"<< /Title (One) /Parent 5 0 R /Next 7 0 R /Prev 7 0 R >>",
+                    b"<< /Title (Two) /Parent 5 0 R /Next 6 0 R /Prev 6 0 R >>")
+
+
+def gen_outline_next_loop_canary():
+    return _outline(b"<< /Title (About CANARY-42-XYZ) /Parent 5 0 R /Next 7 0 R /Prev 7 0 R >>",
+                    b"<< /Title (Two) /Parent 5 0 R /Next 6 0 R /Prev 6 0 R >>")
+
+
+def gen_outline_child_loop():
+    return _outline(b"<< /Title (One) /Parent 5 0 R /First 7 0 R /Last 7 0 R /Count 1 >>",
+                    b"<< /Title (Two CANARY-42-XYZ) /Parent 6 0 R /First 6 0 R /Last 6 0 R /Count 1 >>")
+
+
+def _two_lines(first, title):
+    content = b"BT /F1 18 Tf 72 700 Td (" + first + b") Tj ET\nBT /F1 18 Tf 72 676 Td (KEEP the next line) Tj ET\n"
+    return build([
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        stream(b"", content),
+        b"<< /Type /Page /Parent 4 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R >> >> "
+        b"/Contents 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Outlines /First 6 0 R /Last 6 0 R /Count 1 >>",
+        b"<< /Title (" + title + b") /Parent 5 0 R /Dest [3 0 R /Fit] >>",
+        b"<< /Type /Catalog /Pages 4 0 R /Outlines 5 0 R >>",
+    ])
+
+
+def gen_hyphen_removed():
+    return _two_lines(b"KEEP CANARY-42-XYZ-", b"CANARY-42-XYZ- and after")
+
+
+def gen_hyphen_kept():
+    return _two_lines(b"CANARY-42-XYZ KEEP-", b"Nothing secret")
 
 
 def gen_text_run_boundary():
@@ -668,9 +753,18 @@ FIXTURES = (
     ("form-xobject.pdf", gen_form_xobject),
     ("form-field.pdf", gen_form_field),
     ("link.pdf", gen_link),
+    ("outline-next-loop.pdf", gen_outline_next_loop),
+    ("outline-next-loop-canary.pdf", gen_outline_next_loop_canary),
+    ("outline-child-loop.pdf", gen_outline_child_loop),
+    ("hyphen-removed.pdf", gen_hyphen_removed),
+    ("hyphen-kept.pdf", gen_hyphen_kept),
     ("metadata.pdf", gen_metadata),
     ("vector-canary.pdf", gen_vector_canary),
     ("vector-straddle.pdf", gen_vector_straddle),
+    ("page-rotate-90.pdf", gen_page_rotate_90),
+    ("page-rotate-180.pdf", gen_page_rotate_180),
+    ("page-rotate-270.pdf", gen_page_rotate_270),
+    ("page-rotate-crop-unit.pdf", gen_page_rotate_crop_unit),
 )
 
 
