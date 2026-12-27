@@ -208,24 +208,26 @@ Measured rates over 301 corpus documents with random text and image areas on eve
 Scanned documents are where redaction matters most, so the picture case is the one to fix
 next, and it is the whole reason the refusal names a picture instead of a page.
 
-## Known gap until 2.6: a form's XFA copy (#822)
+## A form's XFA copy (#822, since 2.6)
 
 A hybrid XFA form carries its content twice: on the page, and as XML under `/AcroForm /XFA`.
-Apply does not touch the XML, so a word redacted from the page is still in the file. This breaks
-this ADR's promise for those documents. Up to 2.5.1 the batteries know 9 public and Canadian
-documents; at 8 pages per document instead of 4, one private document (two copies) shows it too.
+Up to 2.5.1 apply did not touch the XML, so a word redacted from the page was still in the file.
 
-**Decided 2026-12-27, not built yet:**
+- **Apply always removes `/XFA`** (`FPDF_RemoveXFA`, PDFium patch 0035), not only when the removed
+  text is found in it. XML can split a word over tags or write it as entities, so a search can miss
+  it; and a viewer that draws the XFA copy would show the page without the redaction. The ordinary
+  form fields stay. It is not metadata, so `keep_metadata` does not keep it.
+- **A dynamic XFA form is refused** (`MEGAPDF_REDACT_XFA_FORM`). Its page is a placeholder and the
+  XML is the whole form. A core linked to a PDFium without patch 0035 refuses every XFA form.
+- **The report counts it** (`xfa_forms`), and the summary the person sees names it, along with
+  attachments, which apply already removed without saying so (#887).
 
-- **Apply always removes `/XFA`**, not only when the removed text is found in it. XML can split a
-  word over tags or write it as entities, so a search can miss it; and a viewer that draws the XFA
-  copy would show the page without the redaction. The ordinary form fields stay.
-- **A dynamic XFA form is refused.** Its page is a placeholder and the XML is the whole form.
-- **The report counts it**, and the summary the person sees names it, along with attachments, which
-  apply already removes without saying so on the desktops and Android (#887).
+Removing the key is enough: a full save writes neither the bytes of a deleted attachment nor an
+object that was already unreachable. `tools/leakcheck` proves that rather than assuming it. It
+inflates every stream in the saved bytes, found by keyword and not through the cross-reference
+table, because `qpdf --qdf` drops unreachable objects and so could not show one left behind.
 
-Removing the key is enough. Checked on our 8195 build: a full save writes neither the bytes of a
-deleted attachment nor an object that was already unreachable.
+Not checked: how Acrobat shows a hybrid form once its `/XFA` is gone.
 
 **The checker must use the core's coordinates.** Since #439 every rectangle in the API is on the
 page *as displayed*, with `/Rotate` applied. `tools/leakcheck` kept the older reading and reported 43

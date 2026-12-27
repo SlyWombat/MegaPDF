@@ -637,6 +637,8 @@ final class ViewerModel: ObservableObject {
                 case .images: return String(format: String(localized: "%@ images"), "\(n)")
                 case .formFields: return String(format: String(localized: "%@ form fields"), "\(n)")
                 case .annotations: return String(format: String(localized: "%@ annotations"), "\(n)")
+                case .attachments: return String(format: String(localized: "%@ attached files"), "\(n)")
+                case .formCopy: return String(localized: "a hidden copy of the form")
                 }
             },
             singular: { kind in
@@ -645,6 +647,8 @@ final class ViewerModel: ObservableObject {
                 case .images: return String(localized: "1 image")
                 case .formFields: return String(localized: "1 form field")
                 case .annotations: return String(localized: "1 annotation")
+                case .attachments: return String(localized: "1 attached file")
+                case .formCopy: return String(localized: "a hidden copy of the form")
                 }
             },
             nothing: String(localized: "nothing"))
@@ -666,6 +670,8 @@ final class ViewerModel: ObservableObject {
             why = String(localized: "Part of that area is drawn from a shared block MegaPDF can't take apart safely.")
         case .layoutGuard:
             why = String(localized: "Removing it would change the page outside the areas you marked.")
+        case .xfaForm:
+            why = String(localized: "This form needs Adobe Reader to fill in.")
         default:
             why = String(localized: "MegaPDF couldn't take that content apart safely.")
         }

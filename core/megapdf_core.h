@@ -1456,7 +1456,10 @@ enum {
     MEGAPDF_REDACT_SHARED_FORM,         /* a form XObject more than one object draws could not be copied first */
     MEGAPDF_REDACT_IMAGE,               /* an image's stored pixels could not be read or written back */
     MEGAPDF_REDACT_ANNOTATION,          /* an annotation or form field could not be removed with its value */
-    MEGAPDF_REDACT_PDFIUM               /* PDFium refused a step; see the refusal's message */
+    MEGAPDF_REDACT_PDFIUM,              /* PDFium refused a step; see the refusal's message */
+    MEGAPDF_REDACT_XFA_FORM             /* 8: a dynamic XFA form (MEGAPDF_DOC_DYNAMIC_XFA). Its page is only a
+                                           placeholder and the form is XML, so there is nothing on the page to
+                                           redact and removing the XML would remove the document (#822) */
 };
 
 typedef struct megapdf_redaction_refusal {
@@ -1487,6 +1490,7 @@ typedef struct megapdf_redaction_counts {
     int page_labels;
     int metadata_fields;      /* /Info entries and XMP packets removed */
     int attachments;          /* embedded files whose bytes carried the removed text */
+    int xfa_forms;            /* 1 when the form's second copy, its /XFA data, was removed (#822) */
 } megapdf_redaction_counts;
 
 typedef struct megapdf_redaction_applied {

@@ -72,6 +72,7 @@ const char* ReasonName(int reason) {
         case MEGAPDF_REDACT_IMAGE: return "image";
         case MEGAPDF_REDACT_ANNOTATION: return "annotation";
         case MEGAPDF_REDACT_PDFIUM: return "pdfium";
+        case MEGAPDF_REDACT_XFA_FORM: return "xfa-form";
         default: return "unknown";
     }
 }

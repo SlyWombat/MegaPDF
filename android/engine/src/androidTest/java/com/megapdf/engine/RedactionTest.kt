@@ -224,6 +224,45 @@ class RedactionTest {
         }
     }
 
+    /**
+     * #822, #887: a form keeps a second copy of itself, and a file can be attached. Both counts
+     * sit at the end of the packed report, just before the refusals, so this is also what says
+     * the two sides of the JNI still agree on where each number is.
+     */
+    @Test
+    fun whatWasNeverOnThePageIsRemovedAndCounted() {
+        runBlocking {
+            for ((name, attachments, xfaForms) in listOf(
+                Triple("attachment.pdf", 1, 0),
+                Triple("xfa-hybrid-array.pdf", 0, 1),
+            )) {
+                val doc = engine.open(asset(name))
+                try {
+                    val page = doc.openPage(0)
+                    try {
+                        // The word alone, 18 pt Helvetica after "KEEP ": with a space on it, #893 hides the match.
+                        page.markForRedaction(PdfRect(127.0, 690.0, 266.0, 720.0))
+                    } finally {
+                        page.close()
+                    }
+                    val report = doc.applyRedactions()
+                    assertTrue("$name: ${report.refusals}", report.applied)
+                    assertEquals(name, attachments, report.counts.attachments)
+                    assertEquals(name, xfaForms, report.counts.xfaForms)
+                    assertTrue(name, report.refusals.isEmpty())
+                    val saved = String(save(doc), Charsets.ISO_8859_1)
+                    assertFalse("$name: the saved file still has /XFA", saved.contains("/XFA"))
+                    val summary = RedactionSummary.removed(
+                        report.counts, { kind, n -> "$n $kind" }, { kind -> "one $kind" }, "nothing",
+                    )
+                    assertTrue(summary, summary.endsWith(if (attachments == 1) "one ATTACHMENTS" else "one FORM_COPY"))
+                } finally {
+                    doc.close()
+                }
+            }
+        }
+    }
+
     @Test
     fun aRefusalChangesNothing() {
         runBlocking {

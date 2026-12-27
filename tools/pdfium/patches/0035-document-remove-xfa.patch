@@ -1,0 +1,52 @@
+--- a/fpdfsdk/fpdf_doc.cpp
++++ b/fpdfsdk/fpdf_doc.cpp
+@@ -720,6 +720,23 @@
+   return ClearStructureText(tree, needle, 0);
+ }
+ 
++FPDF_EXPORT int FPDF_CALLCONV FPDF_RemoveXFA(FPDF_DOCUMENT document) {
++  CPDF_Document* doc = CPDFDocumentFromFPDFDocument(document);
++  if (!doc) {
++    return -1;
++  }
++  RetainPtr<CPDF_Dictionary> root = doc->GetMutableRoot();
++  if (!root) {
++    return 0;
++  }
++  RetainPtr<CPDF_Dictionary> form = root->GetMutableDictFor("AcroForm");
++  if (!form || !form->RemoveFor("XFA")) {
++    return 0;
++  }
++  root->RemoveFor("NeedsRendering");
++  return 1;
++}
++
+ FPDF_EXPORT int FPDF_CALLCONV FPDF_RemoveMetadata(FPDF_DOCUMENT document) {
+   CPDF_Document* doc = CPDFDocumentFromFPDFDocument(document);
+   if (!doc) {
+--- a/public/fpdf_doc.h
++++ b/public/fpdf_doc.h
+@@ -475,6 +475,23 @@
+ FPDF_EXPORT int FPDF_CALLCONV FPDF_RemoveMetadata(FPDF_DOCUMENT document);
+ 
+ // Experimental API.
++// Remove the document's XFA form data: /XFA from the catalog's /AcroForm, and
++// /NeedsRendering from the catalog.
++//
++// A hybrid form carries its content twice, once on its pages and in its
++// AcroForm fields and once as XML under /XFA, so what is taken off a page is
++// still in the file. The AcroForm fields stay, and the document becomes an
++// ordinary form. Upstream can read the packets (FPDF_GetXFAPacketContent) and
++// cannot remove them.
++//
++// document - handle to a document.
++//
++// Returns 1 when there was an /XFA entry, 0 when there was none, or -1 when
++// |document| is NULL. The packets themselves leave the file when it is next
++// saved in full, because nothing refers to them any more.
++FPDF_EXPORT int FPDF_CALLCONV FPDF_RemoveXFA(FPDF_DOCUMENT document);
++
++// Experimental API.
+ // Remove an outline entry and everything under it.
+ //
+ // The entry is unlinked from its siblings and its parent's /First and /Last, and the

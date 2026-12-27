@@ -556,6 +556,8 @@ internal static class CoreNative
         public int Annotations, FormFields, Links;
         public int OutlineEntries, StructureEntries, PageLabels;
         public int MetadataFields;
+        public int Attachments;
+        public int XfaForms;
     }
 
     public const int RedactReasonType3Font = 1;
@@ -565,6 +567,7 @@ internal static class CoreNative
     public const int RedactReasonImage = 5;
     public const int RedactReasonAnnotation = 6;
     public const int RedactReasonPdfium = 7;
+    public const int RedactReasonXfaForm = 8;
 
     [DllImport(Dll)]
     public static extern int megapdf_redaction_mark(IntPtr page, ref Rect area, out int markId);

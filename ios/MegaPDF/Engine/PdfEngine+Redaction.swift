@@ -38,6 +38,8 @@ enum PdfRedactionRefusalReason: Int32 {
     case annotation = 6
     /// The engine refused a step.
     case engine = 7
+    /// A dynamic XFA form: its page is only a placeholder, with nothing on it to redact (#822).
+    case xfaForm = 8
     /// A reason this build does not know about.
     case unknown = 0
 
@@ -74,6 +76,7 @@ struct PdfRedactionCounts: Equatable {
     var pageLabels = 0
     var metadataFields = 0
     var attachments = 0
+    var xfaForms = 0
 }
 
 /// The result of applying every mark. `applied` false means NOTHING was removed.
@@ -219,7 +222,8 @@ extension PdfEngine {
                         annotations: Int(raw.annotations), formFields: Int(raw.form_fields),
                         links: Int(raw.links), outlineEntries: Int(raw.outline_entries),
                         structureEntries: Int(raw.structure_entries), pageLabels: Int(raw.page_labels),
-                        metadataFields: Int(raw.metadata_fields), attachments: Int(raw.attachments))
+                        metadataFields: Int(raw.metadata_fields), attachments: Int(raw.attachments),
+                        xfaForms: Int(raw.xfa_forms))
                 }
                 let count = megapdf_redaction_refusals(report, nil, 0)
                 if count > 0 {
@@ -242,7 +246,8 @@ extension PdfEngine {
 /// logic is here and the words come from the caller, so every platform counts the same
 /// things in the same order.
 enum PdfRedactionSummary {
-    enum Kind { case characters, images, formFields, annotations }
+    /// `formCopy` is the form's second copy of itself, its XFA data (#822). Never more than one.
+    enum Kind { case characters, images, formFields, annotations, attachments, formCopy }
 
     static func removed(_ counts: PdfRedactionCounts,
                         plural: (Kind, Int) -> String,
@@ -260,6 +265,9 @@ enum PdfRedactionSummary {
         // Annotations less the fields already counted: a widget is both, and saying so
         // twice would read as more than was removed.
         add(.annotations, max(0, counts.annotations - counts.formFields))
+        // Two things that were never on the page, so the person could not have seen them go.
+        add(.attachments, counts.attachments)
+        add(.formCopy, counts.xfaForms)
         return parts.isEmpty ? nothing : parts.joined(separator: ", ")
     }
 }

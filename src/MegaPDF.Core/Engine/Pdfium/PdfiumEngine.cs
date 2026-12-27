@@ -572,7 +572,8 @@ internal sealed class PdfiumDocument : IPdfDocument
                     raw.Paths, raw.Shadings, raw.FormXObjects,
                     raw.Annotations, raw.FormFields, raw.Links,
                     raw.OutlineEntries, raw.StructureEntries, raw.PageLabels,
-                    raw.MetadataFields);
+                    raw.MetadataFields,
+                    raw.Attachments, raw.XfaForms);
 
                 var refusals = new List<RedactionRefusal>();
                 var refusalCount = (int)CoreNative.megapdf_redaction_refusals(report, null, 0);
