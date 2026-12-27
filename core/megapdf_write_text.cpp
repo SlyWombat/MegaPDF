@@ -677,7 +677,7 @@ bool IsLetterCp(unsigned int cp) { return (cp >= 'a' && cp <= 'z') || (cp >= 'A'
 
 // Mirrors megapdf_structure.cpp's IsListMarker (design §1.2) closely enough to tell a bullet
 // glyph from a numeric or lettered/roman ordinal -- the three cases design §3 renders
-// differently ("- text", "N. text", "1. <marker> text"). Not IsListMarker itself (a separate
+// differently ("- text", "N. text", and "<marker> text" as a paragraph, #841). Not IsListMarker itself (a separate
 // translation unit, and that function only answers "is this a marker at all", which contract 9
 // has already decided by the time a LIST_ITEM block exists) -- just its category. An
 // unrecognised shape (should not happen for a marker contract 9 produced) falls back to Glyph,
@@ -985,6 +985,15 @@ MEGAPDF_API int megapdf_write_text_recognised(megapdf_document* document, int fi
     bool pending_is_paragraph = false;
     std::string pending_text;
 
+    // #841, #904: the Markdown list items a deeper one can be nested in. An item is indented to
+    // where its parent's text starts, and to nothing without a parent: four spaces under no list
+    // are a code block, whatever level the page's own layout gives the item.
+    struct OpenItem {
+        int level;
+        size_t text_column;
+    };
+    std::vector<OpenItem> open_items;
+
     auto flush_pending = [&]() {
         if (!pending_open) return;
         if (wrote_any) out += "\n";   // a blank line between blocks
@@ -1007,6 +1016,7 @@ MEGAPDF_API int megapdf_write_text_recognised(megapdf_document* document, int fi
             // contract 9 marks the next block `continues` (a paragraph split across a page, not
             // a column): the separator always closes out whatever was pending first.
             flush_pending();
+            if (opt.page_break == MEGAPDF_PAGE_BREAK_MARKER) open_items.clear();   // the marker ends the list
             if (is_markdown) AppendPageSeparatorMarkdown(&out, opt.page_break, page_index + 1);
             else AppendPageSeparatorText(&out, opt.page_break, page_index + 1);
             wrote_any = false;   // the separator already provides the gap before the next block
@@ -1052,23 +1062,24 @@ MEGAPDF_API int megapdf_write_text_recognised(megapdf_document* document, int fi
                         line = RenderBlockMarkdown(s, bi, keep_lines, /*protect_first_line=*/true);
                         break;
                     case MEGAPDF_BLOCK_LIST_ITEM: {
-                        const std::string indent(static_cast<size_t>((std::max)(0, b.level - 1)) * 2, ' ');
                         const U16 marker16 = BlockString(s, bi, MEGAPDF_BLOCK_MARKER);
                         const std::string text = RenderBlockMarkdown(s, bi, keep_lines, /*protect_first_line=*/false);
                         long number = 0;
                         const MarkerKind kind = ClassifyMarker(DecodeUtf16(marker16), &number);
-                        std::string md_marker;
-                        switch (kind) {
-                            case MarkerKind::Numeric: md_marker = std::to_string(number) + "."; break;
-                            case MarkerKind::Alpha: md_marker = "1."; break;
-                            default: md_marker = "-"; break;
-                        }
                         if (kind == MarkerKind::Alpha) {
-                            const std::string original = EscapePlainMd(Utf16ToUtf8(marker16));
-                            line = indent + md_marker + " " + original + (text.empty() ? "" : " ") + text;
-                        } else {
-                            line = indent + md_marker + (text.empty() ? "" : " ") + text;
+                            // #841: Markdown has no lettered lists, so the item is a paragraph that
+                            // starts with its own marker. A "1." in front would be a second number,
+                            // and one the document does not have.
+                            open_items.clear();
+                            line = EscapePlainMd(Utf16ToUtf8(marker16)) + (text.empty() ? "" : " ") + text;
+                            break;
                         }
+                        const std::string md_marker =
+                            kind == MarkerKind::Numeric ? std::to_string(number) + "." : std::string("-");
+                        while (!open_items.empty() && open_items.back().level >= b.level) open_items.pop_back();
+                        const size_t column = open_items.empty() ? 0 : open_items.back().text_column;
+                        open_items.push_back(OpenItem{b.level, column + md_marker.size() + 1});
+                        line = std::string(column, ' ') + md_marker + (text.empty() ? "" : " ") + text;
                         break;
                     }
                     case MEGAPDF_BLOCK_FIELD: {
@@ -1175,6 +1186,7 @@ MEGAPDF_API int megapdf_write_text_recognised(megapdf_document* document, int fi
                 }
             }
             if (skip) continue;
+            if (b.kind != MEGAPDF_BLOCK_LIST_ITEM) open_items.clear();
 
             const bool continuing_paragraph =
                 b.kind == MEGAPDF_BLOCK_PARAGRAPH && b.continues != 0 && pending_open && pending_is_paragraph;

@@ -982,8 +982,8 @@ character from a bad font mapping) rather than only through the internal API cal
 
 `--format md` (#357) renders the same contract-9 blocks as CommonMark: `#`-headings (capped at
 level 6), unwrapped paragraphs with bold/italic/monospace spans, `-`/`N.`-prefixed list items
-(a lettered or roman marker becomes `1. <marker> text`, since CommonMark has no lettered
-lists), form fields as GitHub task-list items or `**name:** value`, and a page with no text
+(a lettered or roman item is a paragraph that starts with its own marker, since CommonMark has no
+lettered lists), form fields as GitHub task-list items or `**name:** value`, and a page with no text
 layer as `*[Page N has no text layer]*`. It infers nothing itself — every block came from the
 same structure load the plain-text writer uses, so the two formats can never disagree about
 what a heading is. `core_tests.cpp` additionally renders each golden `.md` fixture through an
@@ -3242,6 +3242,21 @@ between them. A heading that carries its number now starts a new run (`hanging-m
 the headings still lost, most are a number that stood alone, or are now part of a longer heading. In 8
 private and 2 public cases a bold line became the text of a list item, mostly in scanned text or
 crowded columns.
+
+**#841 and #904, list items in Markdown** (2026-12-27, kdocker3, #836 against the change, read back with
+`cmark`):
+
+| corpus | made-up `1.` before a lettered or roman item | list items shown as code |
+|---|---|---|
+| private | 1,494 in 124 documents → 0 | 585 in 101 → 0 |
+| public | 927 in 23 → 0 | 3,820 in 29 → 0 |
+| ca | 34 in 6 → 0 | 29 in 2 → 0 |
+| un | 2,682 in 26 → 0 | 248 in 12 → 0 |
+| vendor | 198 in 3 → 0 | 165 in 4 → 0 |
+
+The text a reader sees is the same in every document, apart from the added `1.` and the escapes that code
+used to show. Lines that become code because they start with a tab are not changed (57 private, 70
+public, 50 un).
 
 ## Reporting
 

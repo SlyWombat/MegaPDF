@@ -814,6 +814,8 @@ def gen_hanging_markers(regular, bold):
               column of numbers and still has to be read as one
       page 3  a bold title straight above bold numbered headings, all at body size: the number
               keeps them from being read as a run of form labels (#375)
+      page 4  #841: a numbered list under a lettered item, bullets nested three deep, and one of
+              the deepest with no item above it to belong to
     """
     d = Doc(regular, bold)
     body = b""
@@ -856,6 +858,19 @@ def gen_hanging_markers(regular, bold):
     body += clause(630, "2.", ["Payment"], tab=42, font=b"F2")
     body += text_ops(b"F1", 12, 72, 600, "The buyer pays for the shares on the day this agreement")
     body += text_ops(b"F1", 12, 72, 585, "is signed by both of the parties.")
+    d.add_page(body)
+
+    body = text_ops(b"F1", 12, 72, 740, "The trustees hold these for the family:")
+    body += clause(715, "a)", ["the house, which is made up of"])
+    body += clause(690, "1.", ["the land; and"], x=108)
+    body += clause(665, "2.", ["the building."], x=108)
+    body += clause(640, "b)", ["the savings."])
+    body += clause(605, "1.", ["Keep the house in good repair"])
+    body += clause(580, "•", ["the roof"], x=108)
+    body += clause(555, "•", ["the gutters"], x=144)
+    body += clause(530, "2.", ["Keep the accounts"])
+    body += text_ops(b"F1", 12, 72, 495, "The trustees also look after this:")
+    body += clause(470, "•", ["the garden"], x=144)
     d.add_page(body)
     return d.finish()
 

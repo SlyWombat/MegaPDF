@@ -455,6 +455,10 @@ follow in the issues #142 tracks, with no change to this section.
    2 em, because that is a column. After a marker that stands alone (`4.`, `iii)`, `•`) the gap
    may be up to 6 em, which covers a hanging indent. A lone `-` or `*` does not count, because a
    table uses them for an empty cell. Selecting and copying text follows the same rule.
+8. **Markdown shows the numbers the document has** (#841). A lettered or roman item is a paragraph
+   that starts with its own marker, `iii) text`: Markdown has no lettered lists, and an added `1.`
+   is not in the document. A numbered or bulleted item is indented to its parent item's text, and
+   not at all without a parent, because four spaces under no list are a code block (#904).
 
 #### Planned for 2.6 (decided 2026-12-27, **not built yet**)
 
@@ -462,8 +466,6 @@ What the export will promise once these issues close. Move each line into the be
 delete it here, in the PR that ships it. Design and measurements are on the issues; the order is in
 [`docs/release-plans/2.6-implementation-guide.md`](docs/release-plans/2.6-implementation-guide.md).
 
-- **A lettered or roman item is written as it stands**, `iii) text`, as a paragraph. Markdown has no
-  lettered lists, and an added `1.` is not in the document (#841).
 - **A page number is recognised by counting up by one over three or more pages**, wherever it sits on
   the page, tagged or not. A sentence that runs over the page end is joined in Markdown, unless page
   markers were asked for (#837).

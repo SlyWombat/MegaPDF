@@ -1829,8 +1829,8 @@ typedef struct megapdf_write_options {
  * span), adjacent same-style spans merged, escaped per design §3 (`\`, `` ` ``, `*`, `_`, a
  * leading `#`/`>`, `[`/`]`, and a leading `-` or `\d+[.)]` that would otherwise start a list);
  * LIST_ITEM → "- text" for a glyph marker, "N. text" keeping the document's own ordinal for a
- * numeric marker, "1. <marker> text" for a lettered or roman marker (CommonMark has no lettered
- * lists), two spaces of indent per nesting level; FIELD → GitHub task-list syntax ("- [x] name" /
+ * numeric marker, each indented to its parent item's text, and a plain paragraph "<marker> text" for
+ * a lettered or roman marker (CommonMark has no lettered lists, #841); FIELD → GitHub task-list syntax ("- [x] name" /
  * "- [ ] name") for a checkbox/radio, "**name:** value" for a text field; FIGURE → "*[Figure:
  * alt]*" when alt text exists (tagged, #358) and "*[Image: ...]*" otherwise (#671, below);
  * PAGE_IMAGE → "*[Page N has no text layer...]*" (#671, below); TABLE_ROW (tagged only, #358) →
