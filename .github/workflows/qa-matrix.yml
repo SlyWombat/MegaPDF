@@ -48,6 +48,11 @@ jobs:
       - name: The Spanish store copy and the tools that carry it
         run: python3 tools/test_store_copy_es.py
 
+      # #884: release-readiness 9c's PDFium decision, on canned chromiumdash data, including a
+      # branch ahead of Stable in stable_cut, a weekly snapshot, and a missing phase field.
+      - name: The PDFium currency decision (release-readiness 9c)
+        run: python3 -m unittest tools/test_pdfium_currency.py
+
       # Printed into the log on purpose: the gap list is the point of the map, and a run
       # whose gaps nobody reads is a run that only proves a file parses.
       - name: The gaps it names

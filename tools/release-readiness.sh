@@ -368,11 +368,15 @@ print(f"OK\tlast {len(jobs)} build jobs: {len(mini)} on the mini (median wait {m
 # Standing rule (Dave, 2026-12-15, #875): our PDFium is the branch of a Chrome milestone Google
 # still serves on Stable or Extended Stable, at that branch's newest commit. Google merges
 # security fixes only into those branches; a pdfium-binaries weekly tag (chromium/7934 was one)
-# never gets any.
+# never gets any. Exception (Dave, 2026-12-27, #884): a branch we are already on may be ahead of
+# Stable while its milestone is in beta or stable_cut. The decision is tools/pdfium_currency.py,
+# tested with canned data in tools/test_pdfium_currency.py; this block only fetches.
 head_ "9c. PDFium is current (#875)"
 emit < <(python3 -I - "$ROOT" <<'PY'
 import json, pathlib, subprocess, sys, urllib.request
 root = pathlib.Path(sys.argv[1])
+sys.path.insert(0, str(root / "tools"))
+from pdfium_currency import assess
 vers = {}
 for f in sorted((root / "libs/pdfium").glob("*/VERSION")):
     kv = dict(l.split("=", 1) for l in f.read_text().split() if "=" in l)
@@ -391,18 +395,13 @@ try:
     for ch in ("Stable", "Extended"):
         rel = get(base + f"fetch_releases?channel={ch}&platform=Windows&num=1")[0]
         served[ch] = (int(rel["milestone"]), rel["version"])
-    branch = {int(m["milestone"]): m.get("pdfium_branch") for m in get(base + "fetch_milestones")}
+    milestones = get(base + "fetch_milestones")
 except Exception as e:
     print(f"ATTENTION\tcould not read Chrome's release data from chromiumdash ({type(e).__name__}); PDFium currency not checked"); sys.exit()
-supported = {}
-for ch, (m, v) in served.items():
-    if branch.get(m): supported.setdefault(branch[m], []).append(f"{ch} M{m} ({v})")
-supported = {b: " and ".join(w) for b, w in supported.items()}
-want = ", ".join(f"chromium/{b} = {w}" for b, w in sorted(supported.items()))
-if ours not in supported:
-    print(f"ATTENTION\tPDFium chromium/{ours} is not a supported Chrome milestone branch, so it gets no security fixes; supported: {want}")
+status, line, check_head = assess(ours, served, milestones)
+print(f"{status}\t{line}")
+if not check_head:
     sys.exit()
-print(f"OK\tPDFium chromium/{ours} is {supported[ours]}")
 sha = vers[next(iter(vers))].get("PDFIUM_COMMIT")
 if not sha:
     print(f"ATTENTION\tlibs/pdfium VERSION does not record PDFIUM_COMMIT, so new backports on chromium/{ours} cannot be detected")
