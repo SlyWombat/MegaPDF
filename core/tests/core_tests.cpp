@@ -7166,6 +7166,7 @@ void test_structure_goldens(const std::string& fixtures, const std::string& sche
          MEGAPDF_STRUCTURE_KEEP_FURNITURE | MEGAPDF_STRUCTURE_HEURISTIC_ONLY},
         {"tagged-wrong", repo + "/structure/tagged-wrong.pdf", 0, 0, MEGAPDF_STRUCTURE_KEEP_FURNITURE},
         {"tiny-font-size", repo + "/structure/tiny-font-size.pdf", 0, 0, 0},
+        {"styled-run-edges", repo + "/structure/styled-run-edges.pdf", 0, 0, 0},   // #842
         // #496/#524: the same ink three ways -- the size in Tf, the size in Tm (10x
         // understated), the size in Tm the other way (10x overstated). The golden pins all
         // three pages to the same structure; test_structure_tm_scaled_size() below asserts
@@ -8528,6 +8529,7 @@ void test_write_text_goldens(const std::string& repo, const std::string& expecte
         // #358 / #382 (test_structure_goldens' comment on these three).
         {"tagged", repo + "/structure/tagged.pdf"},        {"tagged-wrong", repo + "/structure/tagged-wrong.pdf"},
         {"tiny-font-size", repo + "/structure/tiny-font-size.pdf"},
+        {"styled-run-edges", repo + "/structure/styled-run-edges.pdf"},   // #842
     };
     for (const Case& c : cases) test_write_text_golden(c.name, c.path, expected_dir);
 }
@@ -8605,6 +8607,7 @@ void test_write_markdown_goldens(const std::string& repo, const std::string& exp
         // #358 / #382 (test_structure_goldens' comment on these three).
         {"tagged", repo + "/structure/tagged.pdf"},        {"tagged-wrong", repo + "/structure/tagged-wrong.pdf"},
         {"tiny-font-size", repo + "/structure/tiny-font-size.pdf"},
+        {"styled-run-edges", repo + "/structure/styled-run-edges.pdf"},   // #842
     };
     for (const Case& c : cases) test_write_markdown_golden(c.name, c.path, expected_dir);
 }
@@ -9183,6 +9186,9 @@ void test_markdown_round_trip(const std::string& name, const std::string& pdf_pa
     check(got_items == expected_items,
           "markdown round trip " + name + ": cmark list-item count matches the block count",
           std::to_string(got_items) + " vs " + std::to_string(expected_items));
+    // #842: a marker the reader does not take for one is shown as asterisks. None of these
+    // documents has an asterisk of its own.
+    check(r.out.find('*') == std::string::npos, "markdown round trip " + name + ": no asterisk is left as text", r.out);
 }
 
 void test_markdown_round_trips(const std::string& repo, const std::string& expected_dir) {
@@ -9202,6 +9208,7 @@ void test_markdown_round_trips(const std::string& repo, const std::string& expec
         // #358 / #382 (test_structure_goldens' comment on these three).
         {"tagged", repo + "/structure/tagged.pdf"},        {"tagged-wrong", repo + "/structure/tagged-wrong.pdf"},
         {"tiny-font-size", repo + "/structure/tiny-font-size.pdf"},
+        {"styled-run-edges", repo + "/structure/styled-run-edges.pdf"},   // #842
     };
     for (const Case& c : cases) test_markdown_round_trip(c.name, c.path, expected_dir);
 }

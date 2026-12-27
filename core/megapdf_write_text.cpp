@@ -34,6 +34,7 @@
 #include <map>
 #include <new>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -330,6 +331,160 @@ const char* StyleMarker(MdStyle st) {
     }
 }
 
+// --- Where a style marker may stand (#842). CommonMark reads `*` as emphasis only where it
+// "flanks" text: no white space on its inner side, and no punctuation on its inner side when a
+// letter or digit is on its outer side. Anywhere else the reader shows the asterisks. ---
+
+// White space as CommonMark counts it: tab, line ends, and Unicode's space separators.
+bool IsMdSpace(unsigned int cp) {
+    return cp == '\t' || cp == '\n' || cp == '\f' || cp == '\r' || cp == ' ' || cp == 0xA0 || cp == 0x1680 ||
+           (cp >= 0x2000 && cp <= 0x200A) || cp == 0x202F || cp == 0x205F || cp == 0x3000;
+}
+
+// Punctuation in every CommonMark version: ASCII's, and Unicode's P classes (the ranges a
+// document is likely to have).
+bool IsMdPunctuation(unsigned int cp) {
+    if (cp < 0x80) return cp > ' ' && cp != 0x7F && !(cp >= '0' && cp <= '9') && !(cp >= 'A' && cp <= 'Z') &&
+                          !(cp >= 'a' && cp <= 'z');
+    return cp == 0xA1 || cp == 0xA7 || cp == 0xAB || cp == 0xB6 || cp == 0xB7 || cp == 0xBB || cp == 0xBF ||
+           (cp >= 0x55A && cp <= 0x55F) || cp == 0x589 || cp == 0x58A || cp == 0x5BE || cp == 0x5C0 || cp == 0x5C3 ||
+           cp == 0x5C6 || cp == 0x5F3 || cp == 0x5F4 || cp == 0x609 || cp == 0x60A || cp == 0x60C || cp == 0x60D ||
+           cp == 0x61B || (cp >= 0x61D && cp <= 0x61F) || (cp >= 0x66A && cp <= 0x66D) || cp == 0x6D4 ||
+           cp == 0x964 || cp == 0x965 || cp == 0x970 || (cp >= 0x2010 && cp <= 0x2027) || (cp >= 0x2030 && cp <= 0x205E && cp != 0x2044 && cp != 0x2052) ||
+           (cp >= 0x3001 && cp <= 0x3003) || (cp >= 0x3008 && cp <= 0x3011) || (cp >= 0x3014 && cp <= 0x301F) ||
+           (cp >= 0xFF01 && cp <= 0xFF0F && cp != 0xFF04 && cp != 0xFF0B) || cp == 0xFF1A || cp == 0xFF1B ||
+           cp == 0xFF1F || cp == 0xFF20 || (cp >= 0xFF3B && cp <= 0xFF3D) || cp == 0xFF3F || cp == 0xFF5B ||
+           cp == 0xFF5D || (cp >= 0xFF5F && cp <= 0xFF65);
+}
+
+// Symbols (Unicode's S classes): punctuation to CommonMark 0.31 and later, letters to earlier
+// versions. A marker has to work for both, so the rule below takes the worse reading.
+bool IsMdSymbol(unsigned int cp) {
+    return (cp >= 0xA2 && cp <= 0xA9 && cp != 0xA7) || cp == 0xAC || (cp >= 0xAE && cp <= 0xB1) || cp == 0xB4 ||
+           cp == 0xB8 || cp == 0xD7 || cp == 0xF7 || cp == 0x2044 || cp == 0x2052 || (cp >= 0x20A0 && cp <= 0x20CF) ||
+           (cp >= 0x2100 && cp <= 0x214F) || (cp >= 0x2190 && cp <= 0x2BFF);
+}
+
+// The character that starts at `at` in UTF-8 text, and the one that ends before `end`.
+unsigned int CodePointAt(const std::string& t, size_t at, size_t* length) {
+    const unsigned char c = static_cast<unsigned char>(t[at]);
+    const size_t n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+    *length = (std::min)(n, t.size() - at);
+    unsigned int cp = n == 1 ? c : c & (0x7Fu >> n);
+    for (size_t i = 1; i < *length; i++) cp = (cp << 6) | (static_cast<unsigned char>(t[at + i]) & 0x3Fu);
+    return cp;
+}
+unsigned int CodePointBefore(const std::string& t, size_t end, size_t* length) {
+    size_t at = end - 1;
+    while (at > 0 && end - at < 4 && (static_cast<unsigned char>(t[at]) & 0xC0) == 0x80) at--;
+    return CodePointAt(t, at, length);
+}
+
+// Whether a marker with `inner` on its text side and `outer` on the other is read as one.
+bool MarkerStands(unsigned int inner, unsigned int outer) {
+    if (IsMdSpace(inner)) return false;
+    if (!IsMdPunctuation(inner) && !IsMdSymbol(inner)) return true;
+    return IsMdSpace(outer) || IsMdPunctuation(outer);
+}
+
+struct MdPiece {
+    MdStyle style;
+    std::string text;   // one span's, not escaped
+};
+
+// Writes one line's pieces. Neighbours of the same style share their markers. White space at the
+// edge of a styled run goes outside them, or is dropped at the edge of the line, where it says
+// nothing and four spaces would start a code block. A run that is only white space gets no
+// markers, and neither does one whose markers would not be read: plain text is better than stray
+// asterisks. Where a run lost its markers the text around it is escaped as one piece: "10" and a bold
+// "." were kept apart by the markers, and without them they are a list marker.
+void AppendStyledLine(std::string* out, std::vector<MdPiece> pieces, bool* at_line_start, bool escape_pipe = false) {
+    const size_t n = pieces.size();
+    std::vector<std::string> plain;
+    bool lost_markers = false;
+    auto flush_plain = [&]() {
+        if (lost_markers) {
+            std::string joined;
+            for (const std::string& t : plain) joined += t;
+            plain.assign(1, joined);
+        }
+        for (const std::string& t : plain) AppendEscaped(out, t, at_line_start, escape_pipe);
+        plain.clear();
+        lost_markers = false;
+    };
+    bool space_before = true;   // the start of the line counts as white space
+    for (size_t first = 0, end = 0; first < n; first = end) {
+        const MdStyle style = pieces[first].style;
+        for (end = first + 1; end < n && pieces[end].style == style;) end++;
+
+        if (style == MdStyle::Mono) {
+            std::string code;
+            for (size_t i = first; i < end; i++) code += pieces[i].text;
+            flush_plain();
+            *out += RenderCodeSpan(code);
+            if (at_line_start != nullptr) *at_line_start = false;
+            space_before = false;
+            continue;
+        }
+        std::string lead, trail;
+        const char* marker = "";
+        if (style != MdStyle::Plain) {
+            size_t a = first, b = end, length = 0;
+            for (; a < b; a++) {
+                std::string& t = pieces[a].text;
+                size_t at = 0;
+                while (at < t.size() && IsMdSpace(CodePointAt(t, at, &length))) at += length;
+                lead.append(t, 0, at);
+                t.erase(0, at);
+                if (!t.empty()) break;
+            }
+            for (; b > a; b--) {
+                std::string& t = pieces[b - 1].text;
+                size_t at = t.size();
+                while (at > 0 && IsMdSpace(CodePointBefore(t, at, &length))) at -= length;
+                trail.insert(0, t, at, std::string::npos);
+                t.erase(at);
+                if (!t.empty()) break;
+            }
+            if (a < b) {
+                // A code span shows its neighbour a backtick, and the ends of the line count as space.
+                auto edge = [&](size_t i, bool last) -> unsigned int {
+                    const MdPiece& p = pieces[i];
+                    if (p.style == MdStyle::Mono) return '`';
+                    return last ? CodePointBefore(p.text, p.text.size(), &length) : CodePointAt(p.text, 0, &length);
+                };
+                const unsigned int before = !lead.empty() || space_before ? ' ' : edge(first - 1, true);
+                const unsigned int after = !trail.empty() || end == n ? ' ' : edge(end, false);
+                if (MarkerStands(edge(a, false), before) && MarkerStands(edge(b - 1, true), after)) {
+                    marker = StyleMarker(style);
+                }
+            }
+            if (first == 0) lead.clear();
+            if (end == n) trail.clear();
+        }
+        std::string text;
+        for (size_t i = first; i < end; i++) text += pieces[i].text;
+        plain.push_back(lead);
+        if (*marker != '\0') {
+            flush_plain();
+            *out += marker;
+            AppendEscaped(out, text, at_line_start, escape_pipe);
+            *out += marker;
+        } else {
+            for (size_t i = first; i < end; i++) plain.push_back(pieces[i].text);
+            if (style != MdStyle::Plain) lost_markers = true;
+        }
+        plain.push_back(trail);
+        // A run trimmed to nothing leaves its space, or at the start of the line leaves the start.
+        const std::string& last = trail.empty() ? (text.empty() ? lead : text) : trail;
+        if (!last.empty()) {
+            size_t length = 0;
+            space_before = IsMdSpace(CodePointBefore(last, last.size(), &length));
+        }
+    }
+    flush_plain();
+}
+
 // Renders a block's spans as Markdown: bold/italic/monospace decoration (adjacent spans with the
 // same effective style merge, so styling never closes and reopens mid-run), each span's text
 // escaped (AppendEscaped above), and -- when `keep_lines` recovers a line break (this file's
@@ -343,21 +498,10 @@ const char* StyleMarker(MdStyle st) {
 std::string RenderBlockMarkdown(const megapdf_structure* s, size_t index, bool keep_lines, bool protect_first_line) {
     const size_t span_count = megapdf_block_span_count(s, index);
     std::string out;
-    MdStyle current = MdStyle::Plain;
-    std::string mono_buf;
+    std::vector<MdPiece> line;
     bool at_line_start = protect_first_line;
     megapdf_span prev{};
     bool have_prev = false;
-
-    auto close_current = [&]() {
-        if (current == MdStyle::Mono) {
-            if (!mono_buf.empty()) out += RenderCodeSpan(mono_buf);
-            mono_buf.clear();
-        } else {
-            out += StyleMarker(current);
-        }
-        current = MdStyle::Plain;
-    };
 
     for (size_t si = 0; si < span_count; si++) {
         megapdf_span cur{};
@@ -374,30 +518,18 @@ std::string RenderBlockMarkdown(const megapdf_structure* s, size_t index, bool k
             const double tol = 0.5 * (std::max)(prev_h, cur_h);
             const bool same_line = std::fabs(prev_c - cur_c) <= tol;
             if (!same_line) {
-                close_current();
+                AppendStyledLine(&out, std::move(line), &at_line_start);
+                line.clear();
                 out += "\n";
                 at_line_start = true;
             }
         }
 
-        const MdStyle style = EffectiveStyle(cur.flags);
-        if (style != current) {
-            close_current();
-            current = style;
-            if (style != MdStyle::Mono) out += StyleMarker(style);
-        }
-
-        if (current == MdStyle::Mono) {
-            mono_buf += text;
-            at_line_start = false;
-        } else {
-            AppendEscaped(&out, text, &at_line_start);
-        }
-
+        line.push_back(MdPiece{EffectiveStyle(cur.flags), text});
         prev = cur;
         have_prev = true;
     }
-    close_current();
+    AppendStyledLine(&out, std::move(line), &at_line_start);
     return out;
 }
 
@@ -448,33 +580,16 @@ std::string RenderCellText(const megapdf_structure* s, size_t block, const Cell&
 // `|` escaped, no line-start escapes (a cell never starts a line) and no line breaks.
 std::string RenderCellMarkdown(const megapdf_structure* s, size_t block, const Cell& cell) {
     std::string out;
-    MdStyle current = MdStyle::Plain;
-    std::string mono_buf;
-    auto close_current = [&]() {
-        if (current == MdStyle::Mono) {
-            if (!mono_buf.empty()) out += RenderCodeSpan(mono_buf);
-            mono_buf.clear();
-        } else {
-            out += StyleMarker(current);
-        }
-        current = MdStyle::Plain;
-    };
+    std::vector<MdPiece> pieces;
     for (size_t si = cell.first_span; si < cell.end_span; si++) {
         megapdf_span cur{};
         if (megapdf_block_span_get(s, block, si, &cur) != MEGAPDF_OK) continue;
         std::string text = Utf16ToUtf8(SpanString(s, block, si));
         if (si + 1 == cell.end_span) text = TrimRight(text);
         if (text.empty()) continue;
-        const MdStyle style = EffectiveStyle(cur.flags);
-        if (style != current) {
-            close_current();
-            current = style;
-            if (style != MdStyle::Mono) out += StyleMarker(style);
-        }
-        if (current == MdStyle::Mono) mono_buf += text;
-        else AppendEscaped(&out, text, nullptr, /*escape_pipe=*/true);
+        pieces.push_back(MdPiece{EffectiveStyle(cur.flags), std::move(text)});
     }
-    close_current();
+    AppendStyledLine(&out, std::move(pieces), nullptr, /*escape_pipe=*/true);
     return out;
 }
 
