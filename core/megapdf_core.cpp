@@ -4942,8 +4942,17 @@ struct Refusal {
 // The words a redaction took off a page, as whole runs of characters between the gaps it
 // made. The outline, the page labels and a tagged document's structure tree all repeat a
 // page's text outside its content stream, and only a string can find them there (#173).
+// Without the spaces at either end: an area drawn a little wide takes the space beside the
+// word as well, and " Smith" is not in a bookmark that says "Smith account" (#893).
 std::vector<U16> RemovedWords(const std::vector<RObject>& plan, const ObjectChars& chars, FPDF_PAGE page) {
     std::vector<U16> words;
+    auto keep = [&words](U16& run) {
+        size_t begin = 0, end = run.size();
+        while (begin < end && IsInvisibleCharacter(run[begin])) begin++;
+        while (end > begin && IsInvisibleCharacter(run[end - 1])) end--;
+        if (end - begin >= 4) words.emplace_back(run.begin() + begin, run.begin() + end);
+        run.clear();
+    };
     for (const RObject& o : *(&plan)) {
         if (o.hidden_copy) continue;   // the same characters as its run, already taken
         FPDF_PAGEOBJECT obj = FPDFPage_GetObject(page, o.index);
@@ -4959,13 +4968,12 @@ std::vector<U16> RemovedWords(const std::vector<RObject>& plan, const ObjectChar
                                o.survivors[kept].oy == c.oy && o.survivors[kept].unicode == c.unicode;
             if (stays) {
                 kept++;
-                if (current.size() >= 4) words.push_back(current);
-                current.clear();
+                keep(current);
             } else if (c.unicode > 0 && c.unicode <= 0xFFFF) {
                 current.push_back(static_cast<unsigned short>(c.unicode));
             }
         }
-        if (current.size() >= 4) words.push_back(current);
+        keep(current);
     }
     return words;
 }

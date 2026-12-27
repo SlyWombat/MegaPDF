@@ -2907,6 +2907,8 @@ void test_redaction_fixtures(const char* dir) {
         {"outline-next-loop", {}, 0, "two outline entries, each the other's /Next"},
         {"outline-next-loop-canary", {}, 0, "the same, with the canary in a title"},
         {"outline-child-loop", {}, 0, "an outline entry whose /First is its own parent"},
+        // #893: the area takes the spaces either side of the word; the bookmark has none.
+        {"bookmark", {{0, 122, 692, 271, 718}}, 0, "a bookmark carrying the canary, under an area drawn a little wide"},
         // /Info and the XMP packet (patch 0027).
         {"metadata", {}, 0, "the canary in the document information and in XMP"},
         // The field's value leaves the AcroForm tree with its widget (patch 0028).

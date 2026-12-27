@@ -32,6 +32,8 @@ The fixtures, and what each is for:
   hyphen-*.pdf           a line that ends in a hyphen with another line below it, which
                          PDFium reads back as U+0002: the hyphen in the area, with the
                          word in a bookmark; and the hyphen left standing beside it (#824)
+  bookmark.pdf           a bookmark whose title carries the canary, for an area that also
+                         covers the spaces beside the word (#893)
   metadata.pdf           the canary in /Info and in the XMP packet
   vector-canary.pdf      the canary drawn as filled vector paths, no text at all
   vector-straddle.pdf    a rule crossing the area, which must be clipped not dropped
@@ -201,6 +203,19 @@ def gen_hyphen_removed():
 
 def gen_hyphen_kept():
     return _two_lines(b"CANARY-42-XYZ KEEP-", b"Nothing secret")
+
+
+def gen_bookmark():
+    return build([
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        stream(b"", b"BT /F1 18 Tf 72 700 Td (KEEP CANARY-42-XYZ KEEP) Tj ET\n"),
+        b"<< /Type /Page /Parent 4 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R >> >> "
+        b"/Contents 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Outlines /First 6 0 R /Last 6 0 R /Count 1 >>",
+        b"<< /Title (About:CANARY-42-XYZ.) /Parent 5 0 R /Dest [3 0 R /Fit] >>",
+        b"<< /Type /Catalog /Pages 4 0 R /Outlines 5 0 R >>",
+    ])
 
 
 def gen_text_run_boundary():
@@ -828,6 +843,7 @@ FIXTURES = (
     ("outline-child-loop.pdf", gen_outline_child_loop),
     ("hyphen-removed.pdf", gen_hyphen_removed),
     ("hyphen-kept.pdf", gen_hyphen_kept),
+    ("bookmark.pdf", gen_bookmark),
     ("metadata.pdf", gen_metadata),
     ("vector-canary.pdf", gen_vector_canary),
     ("vector-straddle.pdf", gen_vector_straddle),
