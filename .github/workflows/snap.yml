@@ -137,7 +137,9 @@ jobs:
       # A step is a child of the runner's system service, and snapd will not start a snap
       # from there ("… is not a snap cgroup"): it tracks each snap process in a scope under
       # the user's own systemd manager. Lingering starts that manager with no login, and
-      # systemd-run puts the check inside it, where a terminal on a desktop would be.
+      # systemd-run puts the check inside it, where a terminal on a desktop would be. It does
+      # not pass the step's environment on: GITHUB_WORKSPACE is set by hand, so check-snap.sh
+      # finds the retry script (#865).
       - name: A user session for the check
         run: |
           sudo loginctl enable-linger "$USER"
@@ -150,7 +152,7 @@ jobs:
       - name: Install the snap and run the app under strict confinement
         run: |
           sudo systemd-run --machine="$USER@.host" --user --pipe --wait --quiet --collect \
-            --working-directory="$GITHUB_WORKSPACE" \
+            --working-directory="$GITHUB_WORKSPACE" --setenv=GITHUB_WORKSPACE="$GITHUB_WORKSPACE" \
             "$GITHUB_WORKSPACE/tools/linux/check-snap.sh" \
             "$(ls "$RUNNER_TEMP"/snap/megapdf_*_${{ matrix.arch }}.snap)" \
             "$RUNNER_TEMP/fixtures" "$RUNNER_TEMP/linux/MegaPDF"

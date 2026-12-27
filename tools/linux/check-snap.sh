@@ -76,8 +76,9 @@ step "installing the snap, and the shared content snaps the gnome extension name
 # Through the retry script (#865) when CI runs this; by hand, a plain install.
 RETRY="${GITHUB_WORKSPACE:-}/.github/scripts/snap-install-retry.sh"
 if [ -n "${GITHUB_WORKSPACE:-}" ] && [ -f "$RETRY" ]; then
-    bash "$RETRY" gnome-46-2404 >/dev/null
-    bash "$RETRY" gtk-common-themes >/dev/null
+    # Not silenced: its ::warning:: lines are the record of a retry.
+    bash "$RETRY" gnome-46-2404
+    bash "$RETRY" gtk-common-themes
 else
     sudo snap install gnome-46-2404 >/dev/null
     sudo snap install gtk-common-themes >/dev/null
