@@ -45,6 +45,7 @@ on:
       - 'tools/build-linux-app.sh'
       - 'tools/linux/**'
       - '.github/workflows/snap.yml'
+      - '.github/scripts/snap-install-retry.sh'
   pull_request:
     paths:
       - 'src/MegaPDF.Avalonia/**'
@@ -54,6 +55,7 @@ on:
       - 'tools/build-linux-app.sh'
       - 'tools/linux/**'
       - '.github/workflows/snap.yml'
+      - '.github/scripts/snap-install-retry.sh'
 
 jobs:
   snap:

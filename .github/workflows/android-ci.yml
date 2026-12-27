@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['core/**', 'android/**', 'libs/pdfium/android/**', '.github/workflows/android-ci.yml']
+    paths: ['core/**', 'android/**', 'libs/pdfium/android/**', '.github/workflows/android-ci.yml', '.github/scripts/install-ndk.sh', '.github/scripts/install-android-cmake.sh']
   pull_request:
     branches: [main]
-    paths: ['core/**', 'android/**', 'libs/pdfium/android/**', '.github/workflows/android-ci.yml']
+    paths: ['core/**', 'android/**', 'libs/pdfium/android/**', '.github/workflows/android-ci.yml', '.github/scripts/install-ndk.sh', '.github/scripts/install-android-cmake.sh']
 
 jobs:
   build-and-test:
