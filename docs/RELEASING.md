@@ -41,7 +41,7 @@ matching milestone (printed, never a failure: milestones are Dave's), the covera
 the Mac mini CI runner (switched on, picking up jobs), and whether PDFium is on a
 Chrome-supported milestone branch at its newest commit (the standing rule in `CLAUDE.md`, #875).
 The rule has an exception for a branch we are already on whose milestone is in `beta` or
-`stable_cut`; until #884 teaches it to the script, that case still prints `ATTENTION`.
+`stable_cut` (#884); the check prints that case as `OK` and says it is ahead of Stable.
 `--machines` adds the leftovers check on the Mac mini, kdocker2, kdocker3 and davebook-5 (§4's
 "machines left as found"); `--stores` adds §4's read-backs. `.github/workflows/readiness.yml`
 runs the plain check weekly and keeps one "Release readiness" issue in step with it. The aim
