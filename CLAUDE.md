@@ -75,9 +75,9 @@ automation launches out of it; check it with a before/after hash).
   stderr under `ErrorActionPreference Stop` throws.
 - **Toolchain:** per-user .NET 8 SDK at `%LOCALAPPDATA%\Microsoft\dotnet` (put it first on PATH,
   set `DOTNET_ROOT`); VS Build Tools 2026 (`...\Microsoft Visual Studio\18\BuildTools`, MSVC
-  14.51, SDK 10.0.26100), whose CMake `tools/build-core.ps1` does not find — prepend
-  `...\18\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin` to PATH;
-  Python 3.9 at `C:\Python39`; `git.exe` and `gh.exe`.
+  14.51, SDK 10.0.26100), whose CMake `tools/build-core.ps1` finds through vswhere (#855);
+  Python 3.9 at `C:\Python39`; `git.exe` and `gh.exe` (from WSL, `git.exe` is
+  `/mnt/c/Program Files/Git/cmd/git.exe`: it is not on the WSL PATH).
 - **Workspace** is `C:\megapdf-qa` (clone, fixtures, `build.ps1`, `rebuild.ps1`,
   `selftest.ps1 -Only a,b`). There is no `D:`. `C:\temp` holds Dave's own scripts: stay out.
   Measured: core 26 s, app 69 s, all self-test states about 8 min.

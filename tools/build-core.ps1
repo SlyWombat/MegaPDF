@@ -9,9 +9,11 @@
 #
 # MegaPDF.Core.csproj runs this itself when the DLL is missing or older than
 # core\*.cpp, so `dotnet build` is normally all anyone types. Needs MSVC and the
-# Windows SDK (VS 2022 Build Tools with the C++ workload) and CMake; the Build
-# Tools' own CMake is used when none is on PATH. CMake generates the pdfium
-# import library from libs\pdfium\win-<arch>\pdfium.dll's export table.
+# Windows SDK (Visual Studio Build Tools 2022 or later, with the C++ workload) and
+# CMake. CMake is looked for on PATH first, then in every Visual Studio install
+# vswhere reports, newest first (#855), then in fixed fallback paths. CMake
+# generates the pdfium import library from libs\pdfium\win-<arch>\pdfium.dll's
+# export table.
 param(
     [ValidateSet('x64', 'arm64')]
     [string]$Arch = 'x64'
@@ -21,7 +23,20 @@ $repo = Split-Path -Parent $PSScriptRoot
 
 $cmake = (Get-Command cmake -ErrorAction SilentlyContinue).Source
 if (-not $cmake) {
+    # Any Visual Studio version, Build Tools included (VS 18 / 2026 on davebook-5).
+    # Not just -latest: the newest install may lack the CMake component (#855).
+    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    if (Test-Path $vswhere) {
+        $roots = try { & $vswhere -products * -sort -property installationPath 2>$null } catch { @() }
+        $cmake = @($roots) |
+            Where-Object { $_ } |
+            ForEach-Object { Join-Path $_ 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe' } |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
+    }
+}
+if (-not $cmake) {
     $candidates = @(
+        "${env:ProgramFiles(x86)}\Microsoft Visual Studio\18\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe",
         "${env:ProgramFiles(x86)}\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe",
         "${env:ProgramFiles}\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe",
         "${env:ProgramFiles}\Microsoft Visual Studio\2022\Professional\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe",
@@ -31,8 +46,9 @@ if (-not $cmake) {
     $cmake = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 if (-not $cmake) {
-    throw "CMake not found. Install VS 2022 Build Tools with the 'Desktop development with C++' workload (it includes CMake), or CMake itself."
+    throw "CMake not found. Install Visual Studio Build Tools (2022 or later) with the 'Desktop development with C++' workload (it includes CMake), or CMake itself."
 }
+Write-Host "cmake: $cmake"
 
 $src = Join-Path $repo 'core'
 $build = Join-Path $repo "core\build\win-$Arch"
