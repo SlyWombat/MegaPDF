@@ -2527,6 +2527,8 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
                 RedactionSummary.RedactionKind.Characters => Strings.RedactedCharacters(n),
                 RedactionSummary.RedactionKind.Images => Strings.RedactedImages(n),
                 RedactionSummary.RedactionKind.FormFields => Strings.RedactedFormFields(n),
+                RedactionSummary.RedactionKind.Attachments => Strings.RedactedAttachments(n),
+                RedactionSummary.RedactionKind.FormCopy => Strings.RedactedFormCopy,
                 _ => Strings.RedactedAnnotations(n),
             },
             kind => kind switch
@@ -2534,6 +2536,8 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
                 RedactionSummary.RedactionKind.Characters => Strings.RedactedCharactersOne,
                 RedactionSummary.RedactionKind.Images => Strings.RedactedImagesOne,
                 RedactionSummary.RedactionKind.FormFields => Strings.RedactedFormFieldsOne,
+                RedactionSummary.RedactionKind.Attachments => Strings.RedactedAttachmentsOne,
+                RedactionSummary.RedactionKind.FormCopy => Strings.RedactedFormCopy,
                 _ => Strings.RedactedAnnotationsOne,
             },
             Strings.RedactedNothing);
@@ -2609,6 +2613,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         RedactionRefusalReason.Type3Font or RedactionRefusalReason.FontCannotRedraw => Strings.RedactRefusedFont,
         RedactionRefusalReason.FormXObject => Strings.RedactRefusedShared,
         RedactionRefusalReason.LayoutGuard => Strings.RedactRefusedLayout,
+        RedactionRefusalReason.XfaForm => Strings.DynamicXfaCannotFill,
         _ => Strings.RedactRefusedOther,
     };
 

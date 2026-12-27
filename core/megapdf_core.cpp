@@ -6127,6 +6127,18 @@ MEGAPDF_API int megapdf_redact_apply(megapdf_document* d, const megapdf_redact_o
         return megapdf_rect{0, 0, 0, 0};
     };
 
+    // #822: a hybrid form holds its content twice, on its pages and as XML under /XFA. The
+    // sweep below removes the XML. Two documents cannot have that done to them, and are
+    // refused before anything is touched: a dynamic form, which is nothing but its XML, and
+    // any XFA form when the PDFium linked here cannot remove it (patch 0035).
+    const int form_type = FPDF_GetFormType(d->doc);
+    const bool has_xfa = form_type == FORMTYPE_XFA_FULL || form_type == FORMTYPE_XFA_FOREGROUND;
+    if (has_xfa && (MEGAPDF_PDFIUM_PATCHES < 35 || IsDynamicXfaPlaceholder(d))) {
+        const int at_page = pages.empty() ? 0 : pages.front();
+        return refuse(at_page, first_area(at_page),
+                      Refusal{MEGAPDF_REDACT_XFA_FORM, "the form's content is XFA data, which cannot be redacted"});
+    }
+
     // Phase 1: plan, read only. A refusal here leaves the document untouched.
     std::map<int, std::vector<RObject>> plans;
     std::map<int, std::vector<int>> annots;
@@ -6230,6 +6242,13 @@ MEGAPDF_API int megapdf_redact_apply(megapdf_document* d, const megapdf_redact_o
         const int removed = FPDF_RemoveMetadata(d->doc);
         if (removed > 0) report->counts.metadata_fields += removed;
     }
+#if MEGAPDF_PDFIUM_PATCHES >= 35
+    // #822: always, not only when a removed word is found in it. A word in XML can be split
+    // across tags or written as entities, so a search can miss it, and a viewer that reads
+    // XFA draws the page from it, so the redaction would not even show there. Not metadata,
+    // so keep_metadata does not keep it. The AcroForm fields stay and still fill.
+    if (FPDF_RemoveXFA(d->doc) == 1) report->counts.xfa_forms = 1;
+#endif
     for (const U16& word : removed_words) {
         std::vector<unsigned short> term(word.begin(), word.end());
         term.push_back(0);

@@ -1276,6 +1276,18 @@
     <value>1 anotación</value>
     <comment>ES-REVIEW #724 — new, not yet read by the reviewer.</comment>
   </data>
+  <data name="RedactedAttachments" xml:space="preserve">
+    <value>{0} archivos adjuntos</value>
+    <comment>ES-REVIEW #822 — new, not yet read by the reviewer.</comment>
+  </data>
+  <data name="RedactedAttachmentsOne" xml:space="preserve">
+    <value>1 archivo adjunto</value>
+    <comment>ES-REVIEW #822 — new, not yet read by the reviewer.</comment>
+  </data>
+  <data name="RedactedFormCopy" xml:space="preserve">
+    <value>una copia oculta del formulario</value>
+    <comment>ES-REVIEW #822 — new, not yet read by the reviewer.</comment>
+  </data>
   <data name="RedactedNothing" xml:space="preserve">
     <value>nada</value>
     <comment>ES-REVIEW #724 — new, not yet read by the reviewer. The summary's list when a redaction removed no countable content (#173)</comment>

@@ -727,6 +727,15 @@ public static partial class Strings
     /// <summary>1 annotation</summary>
     public static string RedactedAnnotationsOne => Get("RedactedAnnotationsOne");
 
+    /// <summary>{0} attached files</summary>
+    public static string RedactedAttachments(object? arg0) => string.Format(CultureInfo.CurrentCulture, Get("RedactedAttachments"), arg0);
+
+    /// <summary>1 attached file</summary>
+    public static string RedactedAttachmentsOne => Get("RedactedAttachmentsOne");
+
+    /// <summary>a hidden copy of the form</summary>
+    public static string RedactedFormCopy => Get("RedactedFormCopy");
+
     /// <summary>nothing</summary>
     public static string RedactedNothing => Get("RedactedNothing");
 

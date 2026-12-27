@@ -1082,6 +1082,18 @@
     <value>1 annotation</value>
     <comment>#173 — new French, for francophone review</comment>
   </data>
+  <data name="RedactedAttachments" xml:space="preserve">
+    <value>{0} fichiers joints</value>
+    <comment>FR-REVIEW #822 — new, not yet read by the reviewer.</comment>
+  </data>
+  <data name="RedactedAttachmentsOne" xml:space="preserve">
+    <value>1 fichier joint</value>
+    <comment>FR-REVIEW #822 — new, not yet read by the reviewer.</comment>
+  </data>
+  <data name="RedactedFormCopy" xml:space="preserve">
+    <value>une copie cachée du formulaire</value>
+    <comment>FR-REVIEW #822 — new, not yet read by the reviewer.</comment>
+  </data>
   <data name="RedactedNothing" xml:space="preserve">
     <value>rien</value>
     <comment>The summary's list when a redaction removed no countable content (#173). #173 — new French, for francophone review</comment>

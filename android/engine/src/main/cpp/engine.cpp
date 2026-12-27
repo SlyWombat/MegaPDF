@@ -1337,7 +1337,7 @@ Java_com_megapdf_engine_PdfiumNative_nativeClearRedactionMarks(JNIEnv*, jobject,
 // Applies every mark. The result goes back packed, so one call carries the whole report:
 //   [status, areas, pages, characters, textRuns, partialRuns, hiddenCopies, images,
 //    inlineImages, softMasks, paths, shadings, formXObjects, annotations, formFields,
-//    links, outlineEntries, structureEntries, pageLabels, metadataFields,
+//    links, outlineEntries, structureEntries, pageLabels, metadataFields, attachments, xfaForms,
 //    refusalCount, (pageIndex, reason) per refusal...]
 // status is MEGAPDF_OK, or the core's error; a refusal removed NOTHING.
 JNIEXPORT jintArray JNICALL
@@ -1349,10 +1349,10 @@ Java_com_megapdf_engine_PdfiumNative_nativeApplyRedactions(JNIEnv* env, jobject,
     std::vector<jint> packed;
     packed.push_back(status);
     if (report != nullptr) megapdf_redaction_report_counts(report, &c);
-    const jint values[19] = {c.areas, c.pages, c.characters, c.text_runs, c.partial_runs, c.hidden_copies,
+    const jint values[21] = {c.areas, c.pages, c.characters, c.text_runs, c.partial_runs, c.hidden_copies,
                              c.images, c.inline_images, c.soft_masks, c.paths, c.shadings, c.form_xobjects,
                              c.annotations, c.form_fields, c.links, c.outline_entries, c.structure_entries,
-                             c.page_labels, c.metadata_fields};
+                             c.page_labels, c.metadata_fields, c.attachments, c.xfa_forms};
     for (jint v : values) packed.push_back(v);
     size_t refusals = 0;
     if (report != nullptr) {

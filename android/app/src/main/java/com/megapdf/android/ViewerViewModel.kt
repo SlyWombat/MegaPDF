@@ -659,6 +659,8 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
         com.megapdf.engine.RedactionSummary.Kind.IMAGES -> R.string.redacted_images
         com.megapdf.engine.RedactionSummary.Kind.FORM_FIELDS -> R.string.redacted_form_fields
         com.megapdf.engine.RedactionSummary.Kind.ANNOTATIONS -> R.string.redacted_annotations
+        com.megapdf.engine.RedactionSummary.Kind.ATTACHMENTS -> R.string.redacted_attachments
+        com.megapdf.engine.RedactionSummary.Kind.FORM_COPY -> R.string.redacted_form_copy
     }
 
     private fun singularRes(kind: com.megapdf.engine.RedactionSummary.Kind) = when (kind) {
@@ -666,6 +668,8 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
         com.megapdf.engine.RedactionSummary.Kind.IMAGES -> R.string.redacted_images_one
         com.megapdf.engine.RedactionSummary.Kind.FORM_FIELDS -> R.string.redacted_form_fields_one
         com.megapdf.engine.RedactionSummary.Kind.ANNOTATIONS -> R.string.redacted_annotations_one
+        com.megapdf.engine.RedactionSummary.Kind.ATTACHMENTS -> R.string.redacted_attachments_one
+        com.megapdf.engine.RedactionSummary.Kind.FORM_COPY -> R.string.redacted_form_copy
     }
 
     /** What the refusal says, in the user's words rather than the engine's. */
@@ -679,6 +683,8 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
                 context.getString(R.string.redact_refused_shared)
             com.megapdf.engine.RedactionRefusalReason.LAYOUT_GUARD ->
                 context.getString(R.string.redact_refused_layout)
+            com.megapdf.engine.RedactionRefusalReason.XFA_FORM ->
+                context.getString(R.string.dynamic_xfa_fill_notice)
             else -> context.getString(R.string.redact_refused_other)
         }
         return context.getString(R.string.redact_refused_body, (refusal.pageIndex + 1).toString()) + " " + why

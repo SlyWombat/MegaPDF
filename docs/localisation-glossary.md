@@ -327,6 +327,8 @@ established French for the cryptographic sense.
 | Overwrite the original | Remplacer l'original | #173 |
 | -redacted | -caviardé | #173 file-name suffix. With its accent, like the app's other suggested names (`{0} - modifié`, `{0} - réduit`); without it it reads as the verb *il caviarde* (#242) |
 | {0} areas redacted: {1} | {0} zones caviardées : {1} | #173 summary after saving |
+| {0} attached files | {0} fichiers joints | #822/#887, in the redaction summary, after annotations; one is *1 fichier joint*. FR-REVIEW #822 |
+| a hidden copy of the form | une copie cachée du formulaire | #822, in the redaction summary: the form's XFA data. Lower case, it sits in a list. FR-REVIEW #822 |
 | {0} off | {0} : désactivé | #268, Windows: spoken when Add text, Whiteout or Redact turns off; {0} is the tool's label |
 | Nothing was removed | Rien n'a été retiré | #173, when a redaction fails closed |
 | About MegaPDF | À propos de MegaPDF | #176, macOS app menu and the window it opens; every platform spells the product MegaPDF (2026-09-18) |

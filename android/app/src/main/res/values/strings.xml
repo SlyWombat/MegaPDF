@@ -343,6 +343,10 @@
     <string name="redacted_form_fields_one">1 form field</string>
     <string name="redacted_annotations">%1$s annotations</string>
     <string name="redacted_annotations_one">1 annotation</string>
+    <!-- #822: part of the redaction summary, after annotations -->
+    <string name="redacted_attachments">%1$s attached files</string>
+    <string name="redacted_attachments_one">1 attached file</string>
+    <string name="redacted_form_copy">a hidden copy of the form</string>
     <!-- The summary's list when a redaction removed no countable content (#173) -->
     <string name="redacted_nothing">nothing</string>
     <!-- Shown when a redaction fails closed (#173) -->

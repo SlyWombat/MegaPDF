@@ -45,6 +45,12 @@ public enum RedactionRefusalReason
 
     /// <summary>PDFium refused a step.</summary>
     Engine = 7,
+
+    /// <summary>
+    /// A dynamic XFA form (<see cref="IPdfDocument.IsDynamicXfa"/>): its page is only a
+    /// placeholder, so there is nothing on it to redact (#822).
+    /// </summary>
+    XfaForm = 8,
 }
 
 /// <summary>One page and area the redaction would not touch, and why.</summary>
@@ -67,7 +73,8 @@ public readonly record struct RedactionCounts(
     int Paths, int Shadings, int FormXObjects,
     int Annotations, int FormFields, int Links,
     int OutlineEntries, int StructureEntries, int PageLabels,
-    int MetadataFields);
+    int MetadataFields,
+    int Attachments, int XfaForms);
 
 /// <summary>
 /// The result of applying every mark on a document. <see cref="Applied"/> is true when the
