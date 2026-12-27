@@ -27,6 +27,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #include "fpdf_annot.h"
@@ -157,13 +158,14 @@ inline void CheckMetadataOutlineAnnots(FPDF_DOCUMENT doc, const std::string& can
         }
     }
 
-    // The outline, depth first.
+    // The outline, depth first. `seen` ends a loop of entries naming each other as /Next (#823).
     struct Walk {
         static void Go(FPDF_DOCUMENT doc, FPDF_BOOKMARK parent, const std::string& canary, std::vector<Finding>* out,
-                       int depth) {
+                       std::unordered_set<FPDF_BOOKMARK>* seen, int depth) {
             if (depth > 32) return;
             for (FPDF_BOOKMARK b = FPDFBookmark_GetFirstChild(doc, parent); b != nullptr;
                  b = FPDFBookmark_GetNextSibling(doc, b)) {
+                if (!seen->insert(b).second) break;
                 const unsigned long bytes = FPDFBookmark_GetTitle(b, nullptr, 0);
                 if (bytes > 2) {
                     std::vector<unsigned short> buf(bytes / 2 + 1, 0);
@@ -172,11 +174,12 @@ inline void CheckMetadataOutlineAnnots(FPDF_DOCUMENT doc, const std::string& can
                         out->push_back(Finding{"outline", "an outline entry still carries the canary"});
                     }
                 }
-                Go(doc, b, canary, out, depth + 1);
+                Go(doc, b, canary, out, seen, depth + 1);
             }
         }
     };
-    Walk::Go(doc, nullptr, canary, out, 0);
+    std::unordered_set<FPDF_BOOKMARK> seen;
+    Walk::Go(doc, nullptr, canary, out, &seen, 0);
 
     // Every annotation's strings: a field value, a note's contents, a tooltip.
     static const char* kAnnotKeys[] = {"V", "DV", "Contents", "T", "TU", "RC"};

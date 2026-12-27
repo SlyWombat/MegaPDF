@@ -24,6 +24,7 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -5794,16 +5795,22 @@ bool TitleCarries(FPDF_BOOKMARK bookmark, const unsigned short* term) {
 // Removes every outline entry whose title carries `term`, with its subtree (PDFium patch
 // 0027). The walk collects first and removes after: removing an entry invalidates the
 // handles either side of it.
+//
+// `seen` is for the whole walk: in a damaged file entries can name each other as /Next, and
+// following them never ended (#823). PDFium gives one entry one handle, so a handle met
+// twice is an entry already judged.
 int RemoveOutlineEntriesMatching(FPDF_DOCUMENT doc, const unsigned short* term) {
     std::vector<FPDF_BOOKMARK> doomed;
     std::vector<FPDF_BOOKMARK> level;
     level.push_back(nullptr);   // the root's children
+    std::unordered_set<FPDF_BOOKMARK> seen;
     int depth = 0;
     while (!level.empty() && depth++ < 32) {
         std::vector<FPDF_BOOKMARK> next;
         for (FPDF_BOOKMARK parent : level) {
             for (FPDF_BOOKMARK b = FPDFBookmark_GetFirstChild(doc, parent); b != nullptr;
                  b = FPDFBookmark_GetNextSibling(doc, b)) {
+                if (!seen.insert(b).second) break;
                 if (TitleCarries(b, term)) doomed.push_back(b);
                 else next.push_back(b);   // a removed entry takes its subtree with it
             }
