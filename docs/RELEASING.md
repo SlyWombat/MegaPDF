@@ -175,7 +175,7 @@ this list before 2.4.0 and TESTING.md holds no earlier full-corpus redaction rec
 **A line that does not read zero is "present in the previous release too" only if the
 previous release's build, built and run the same way on the same machine, prints the same
 line.** 2.4.0 rebuilt 2.3.0 (`80dfb5d`) and got identical per-document redaction lines, which
-is how the four below were known to predate it; there was no earlier record to lean on.
+is how the lines below were known to predate it; there was no earlier record to lean on.
 Whether a pre-existing line blocks is Dave's call: record it and his ruling on the issue.
 
 Lines known not to read zero at 2.4.0 (delete a row when its issue closes, and re-run
@@ -184,12 +184,8 @@ rather than trust this list):
 | battery | line | issue |
 |---|---|---|
 | structure | public corpus F1 0.981815 | #498 |
-| edits | 6 `delete_word` read-back failures on two copies of one document: a hyphen at a line end reads back as U+0002. The edit is right (diagnosed 2026-12-27) | #824 |
 | redaction | 9 documents leave the redacted word in an `/XFA` packet | #822 |
-| redaction | 1 hang: an outline whose entries name each other as `/Next`. The leak checker has the same loop | #823 |
-| redaction | 43 private documents "change outside the marked area": the leak checker maps rotated pages wrongly. The redaction is right (diagnosed 2026-12-27) | #825 |
 | pages | 9 "REFUSED, other" on the public corpus | #445 |
-| all batteries | the `*.pdf` walk skips the 179 upper-case `*.PDF` files of the private corpus (the edit harness sees them) | #825 |
 
 The time is a gate too (§5, #704): compare per-document times against the previous release's
 run, not only the scores.

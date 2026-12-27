@@ -3168,6 +3168,29 @@ document with #824's one-line fix.
 
 **Not run:** Windows and Mac builds of any of this, and the edit harness on the other four corpora.
 
+## 2.6 baseline, 2026-12-27
+
+`main` at `d7057164` with the corrected checker and walks (#825, #868), PDFium 8195, kdocker3, all five
+batteries. **Compare 2.6 work with this, not with 2.5.1's table:** the private corpus is now 4,337 files,
+because upper-case `.PDF` files are read, and rotated pages are judged correctly.
+
+| corpus | F1 | τ | redacted / refused | leaked | changed outside | hung |
+|---|---|---|---|---|---|---|
+| private (4,337) | 0.999008 | 0.951 | 3,071 / 1,192 | 0 | 1 | 0 |
+| public (1,494) | 0.981698 | 0.978 | 1,280 / 204 | 8 | 0 | 1 |
+| ca (134) | 0.999938 | 0.993 | 65 / 69 | 1 | 0 | 0 |
+| un (90) | 0.999817 | 0.968 | 52 / 38 | 0 | 0 | 0 |
+| vendor (28) | 0.998082 | 0.986 | 9 / 17 | 0 | 1 | 0 |
+
+- **Leaks** are #822's. **The hang** is #823. **The two "changed outside"** are a defect in the app, found
+  by the corrected checker: a page whose box does not start at 0,0 (#894).
+- **Pages:** private 0 crashes, hangs, qpdf failures and timeouts. **Edits:** private 22,273, of which 6
+  did not read back (#824).
+
+**With the fixes for #823, #824, #893 and #894 together** (redaction, edits and structure): the hang
+is gone (public 1,284 redacted, 201 refused; un 53 and 37), edits that do not read back 6 → 0 with no other edit
+changed, the vendor document is clean, and F1 and τ are as above.
+
 ## Reporting
 
 For each issue: what you clicked, what you expected, what happened, and the PDF
