@@ -29,6 +29,9 @@ The fixtures, and what each is for:
   outline-*.pdf          damaged outlines: entries naming each other as /Next, with and
                          without the canary in a title, and a child whose /First is its
                          own parent (#823)
+  hyphen-*.pdf           a line that ends in a hyphen with another line below it, which
+                         PDFium reads back as U+0002: the hyphen in the area, with the
+                         word in a bookmark; and the hyphen left standing beside it (#824)
   metadata.pdf           the canary in /Info and in the XMP packet
   vector-canary.pdf      the canary drawn as filled vector paths, no text at all
   vector-straddle.pdf    a rule crossing the area, which must be clipped not dropped
@@ -176,6 +179,28 @@ def gen_outline_next_loop_canary():
 def gen_outline_child_loop():
     return _outline(b"<< /Title (One) /Parent 5 0 R /First 7 0 R /Last 7 0 R /Count 1 >>",
                     b"<< /Title (Two CANARY-42-XYZ) /Parent 6 0 R /First 6 0 R /Last 6 0 R /Count 1 >>")
+
+
+def _two_lines(first, title):
+    content = b"BT /F1 18 Tf 72 700 Td (" + first + b") Tj ET\nBT /F1 18 Tf 72 676 Td (KEEP the next line) Tj ET\n"
+    return build([
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        stream(b"", content),
+        b"<< /Type /Page /Parent 4 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R >> >> "
+        b"/Contents 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Outlines /First 6 0 R /Last 6 0 R /Count 1 >>",
+        b"<< /Title (" + title + b") /Parent 5 0 R /Dest [3 0 R /Fit] >>",
+        b"<< /Type /Catalog /Pages 4 0 R /Outlines 5 0 R >>",
+    ])
+
+
+def gen_hyphen_removed():
+    return _two_lines(b"KEEP CANARY-42-XYZ-", b"CANARY-42-XYZ- and after")
+
+
+def gen_hyphen_kept():
+    return _two_lines(b"CANARY-42-XYZ KEEP-", b"Nothing secret")
 
 
 def gen_text_run_boundary():
@@ -731,6 +756,8 @@ FIXTURES = (
     ("outline-next-loop.pdf", gen_outline_next_loop),
     ("outline-next-loop-canary.pdf", gen_outline_next_loop_canary),
     ("outline-child-loop.pdf", gen_outline_child_loop),
+    ("hyphen-removed.pdf", gen_hyphen_removed),
+    ("hyphen-kept.pdf", gen_hyphen_kept),
     ("metadata.pdf", gen_metadata),
     ("vector-canary.pdf", gen_vector_canary),
     ("vector-straddle.pdf", gen_vector_straddle),

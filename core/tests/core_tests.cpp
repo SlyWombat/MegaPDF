@@ -2882,6 +2882,10 @@ void test_redaction_fixtures(const char* dir) {
         {"page-rotate-180", {}, 0, "a page turned upside down"},
         {"page-rotate-270", {}, 0, "a page turned three quarters"},
         {"page-rotate-crop-unit", {}, 0, "a turned page with a CropBox origin and /UserUnit 2"},
+        // #824: PDFium reads a hyphen at a line end as U+0002. Taken as it stood, the word
+        // hunted for in the outline matched nothing, and a hyphen that stays had no glyph.
+        {"hyphen-removed", {{0, 127, 692, 400, 718}}, 0, "a line-end hyphen inside the area, its word in a bookmark"},
+        {"hyphen-kept", {}, 0, "a line-end hyphen that stays, in the run the area cuts"},
         {"image-flate", {}, 0, "Flate pixels"},
         {"image-jpeg", {}, 0, "a baseline JPEG, re-encoded as Flate"},
         {"image-ccitt", {}, 0, "a CCITT Group 4 scan"},
@@ -3734,6 +3738,38 @@ void test_edit_scenarios() {
         check(megapdf_set_text(p.page, idx, want.data(), 0, &outcome, nullptr) == MEGAPDF_OK, std::string("retype: ") + text);
         check(outcome == MEGAPDF_EDIT_IN_PLACE, std::string("stays in the run's own font: ") + text, std::to_string(outcome));
         check(text_of(p.page, idx) == without_nul(want), std::string("reads back exactly: ") + text);
+    }
+
+    // #824: a line that ends in a hyphen. PDFium reports that hyphen as U+0002, so the text an
+    // app offers for editing carried a control character, and a line typed to end in a hyphen
+    // did not read back as what was typed.
+    {
+        const std::string wrapped = "BT /F1 12 Tf 72 700 Td (Cut at the well-) Tj ET BT /F1 12 Tf 72 686 Td (known place) Tj ET";
+        OpenDoc d(one_page_pdf(wrapped, helvetica));
+        Page p(d.doc, 0);
+        const int idx = first_line_object(p.page);
+        const U16 offered = text_of(p.page, idx);
+        check(offered == without_nul(u16("Cut at the well-")), "#824 a line-end hyphen reads as a hyphen");
+        U16 edited = without_nul(u16("Stop"));
+        edited.insert(edited.end(), offered.begin() + (offered.size() >= 3 ? 3 : 0), offered.end());
+        const U16 want = edited;
+        edited.push_back(0);
+        int outcome = -1;
+        const int status = megapdf_set_text(p.page, idx, edited.data(), 0, &outcome, nullptr);
+        check(status == MEGAPDF_OK && outcome == MEGAPDF_EDIT_IN_PLACE, "#824 editing such a line keeps its own font",
+              "status " + std::to_string(status) + " outcome " + std::to_string(outcome));
+        check(text_of(p.page, idx) == want, "#824 the edited line reads back, hyphen and all");
+    }
+    {
+        OpenDoc d(one_page_pdf(two_lines, helvetica));
+        Page p(d.doc, 0);
+        const int idx = first_line_object(p.page);
+        const U16 want = u16("A heading cut off-");
+        int outcome = -1;
+        const int status = megapdf_set_text(p.page, idx, want.data(), 0, &outcome, nullptr);
+        check(status == MEGAPDF_OK && outcome == MEGAPDF_EDIT_IN_PLACE, "#824 a line typed to end in a hyphen keeps its own font",
+              "status " + std::to_string(status) + " outcome " + std::to_string(outcome));
+        check(text_of(p.page, idx) == without_nul(want), "#824 and reads back as typed");
     }
 
     // Text no available face can draw is refused, and the page is left as it was (#130).
