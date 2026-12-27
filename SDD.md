@@ -451,6 +451,10 @@ follow in the issues #142 tracks, with no change to this section.
    White space at the edge of a styled run goes outside its markers, or is dropped at the edge
    of a line. A run whose markers would still not be read, such as `**(a)**text`, is written
    plain, because lost emphasis is better than asterisks that are not in the document.
+7. **A list marker stays with its text** (#836). A line is otherwise split at a gap wider than
+   2 em, because that is a column. After a marker that stands alone (`4.`, `iii)`, `•`) the gap
+   may be up to 6 em, which covers a hanging indent. A lone `-` or `*` does not count, because a
+   table uses them for an empty cell. Selecting and copying text follows the same rule.
 
 #### Planned for 2.6 (decided 2026-12-27, **not built yet**)
 
@@ -458,7 +462,6 @@ What the export will promise once these issues close. Move each line into the be
 delete it here, in the PR that ships it. Design and measurements are on the issues; the order is in
 [`docs/release-plans/2.6-implementation-guide.md`](docs/release-plans/2.6-implementation-guide.md).
 
-- **A list marker stays with its text** across a tab gap of up to 6 em (#836).
 - **A lettered or roman item is written as it stands**, `iii) text`, as a paragraph. Markdown has no
   lettered lists, and an added `1.` is not in the document (#841).
 - **A page number is recognised by counting up by one over three or more pages**, wherever it sits on

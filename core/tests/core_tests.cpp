@@ -7129,6 +7129,7 @@ void test_structure_goldens(const std::string& fixtures, const std::string& sche
         {"columns", repo + "/structure/columns.pdf", 0, 0, 0},
         {"furniture", repo + "/structure/furniture.pdf", 0, 0, MEGAPDF_STRUCTURE_KEEP_FURNITURE},
         {"lists", repo + "/structure/lists.pdf", 0, 0, 0},
+        {"hanging-markers", repo + "/structure/hanging-markers.pdf", 0, 0, 0},   // #836
         // #664: a bullet glyph that reads back as a letter, and the negative page that stops
         // the repetition rule becoming "the first word of any line is a bullet". See
         // gen_symbol_bullets()'s comment for the shape; test_structure_symbol_bullets()
@@ -7626,6 +7627,7 @@ void test_structure_no_stray_control_characters(const std::string& fixtures, con
         {"columns", repo + "/structure/columns.pdf", 0},
         {"furniture", repo + "/structure/furniture.pdf", MEGAPDF_STRUCTURE_KEEP_FURNITURE},
         {"lists", repo + "/structure/lists.pdf", 0},
+        {"hanging-markers", repo + "/structure/hanging-markers.pdf", 0},
         {"symbol-bullets", repo + "/structure/symbol-bullets.pdf", 0},
         {"symbol-bullets-document", repo + "/structure/symbol-bullets-document.pdf", 0},
         {"headings", repo + "/structure/headings.pdf", 0},
@@ -8530,6 +8532,7 @@ void test_write_text_goldens(const std::string& repo, const std::string& expecte
         {"tagged", repo + "/structure/tagged.pdf"},        {"tagged-wrong", repo + "/structure/tagged-wrong.pdf"},
         {"tiny-font-size", repo + "/structure/tiny-font-size.pdf"},
         {"styled-run-edges", repo + "/structure/styled-run-edges.pdf"},   // #842
+        {"hanging-markers", repo + "/structure/hanging-markers.pdf"},     // #836
     };
     for (const Case& c : cases) test_write_text_golden(c.name, c.path, expected_dir);
 }
@@ -8608,6 +8611,7 @@ void test_write_markdown_goldens(const std::string& repo, const std::string& exp
         {"tagged", repo + "/structure/tagged.pdf"},        {"tagged-wrong", repo + "/structure/tagged-wrong.pdf"},
         {"tiny-font-size", repo + "/structure/tiny-font-size.pdf"},
         {"styled-run-edges", repo + "/structure/styled-run-edges.pdf"},   // #842
+        {"hanging-markers", repo + "/structure/hanging-markers.pdf"},     // #836
     };
     for (const Case& c : cases) test_write_markdown_golden(c.name, c.path, expected_dir);
 }
@@ -9209,6 +9213,7 @@ void test_markdown_round_trips(const std::string& repo, const std::string& expec
         {"tagged", repo + "/structure/tagged.pdf"},        {"tagged-wrong", repo + "/structure/tagged-wrong.pdf"},
         {"tiny-font-size", repo + "/structure/tiny-font-size.pdf"},
         {"styled-run-edges", repo + "/structure/styled-run-edges.pdf"},   // #842
+        {"hanging-markers", repo + "/structure/hanging-markers.pdf"},     // #836
     };
     for (const Case& c : cases) test_markdown_round_trip(c.name, c.path, expected_dir);
 }
@@ -10748,6 +10753,24 @@ void test_selection_columns(const std::string& repo) {
     megapdf_selectable_free(s);
 }
 
+// #836: a clause's number is selected and copied on the line it stands on.
+void test_selection_hanging_marker(const std::string& repo) {
+    Doc d(repo + "/structure/hanging-markers.pdf");
+    if (!d.doc) { check(false, "selection: hanging-markers.pdf opens"); return; }
+    Page p(d.doc, 0);
+    megapdf_selectable* s = megapdf_selectable_load(p.page);
+    check(s != nullptr, "selection hanging marker: loads");
+    if (s == nullptr) return;
+    int ws = 0, we = 0;
+    const int at = sel_find(s, "resign");
+    const auto r = at >= 0 ? sel_rects(s, at, at + 1) : std::vector<megapdf_rect>();
+    check(r.size() == 1, "selection hanging marker: the clause is on the page");
+    if (r.size() == 1) megapdf_selectable_line_at(s, cx(r[0]), cy(r[0]), 4, &ws, &we);
+    check(sel_text(s, ws, we) == "4. any trustee may resign on thirty days of notice given",
+          "selection hanging marker: the number is on its clause's line", sel_text(s, ws, we));
+    megapdf_selectable_free(s);
+}
+
 void test_selection_ligatures_and_hyphens(const std::string& repo) {
     Doc d(repo + "/structure/selection.pdf");
     if (!d.doc) { check(false, "selection: selection.pdf opens"); return; }
@@ -11084,6 +11107,7 @@ int main(int argc, char** argv) {
     test_rotation_coordinates(argv[1]);
     test_rotated_content();
     test_selection_columns(std::string(MEGAPDF_REPO_FIXTURES));
+    test_selection_hanging_marker(std::string(MEGAPDF_REPO_FIXTURES));
     test_selection_ligatures_and_hyphens(std::string(MEGAPDF_REPO_FIXTURES));
     test_selection_rotated(std::string(MEGAPDF_REPO_FIXTURES));
     test_selection_nothing_to_select(std::string(MEGAPDF_REPO_FIXTURES));

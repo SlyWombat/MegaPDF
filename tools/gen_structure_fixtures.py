@@ -803,6 +803,63 @@ def gen_styled_run_edges(regular, bold):
     return d.finish()
 
 
+def gen_hanging_markers(regular, bold):
+    """#836, #841: list markers a half-inch tab away from their text, as Word sets a hanging
+    indent. At 12 pt the gap is over the line split (2 em), so each marker used to be a line of its
+    own. This face is wide, so the longer markers and the bold ones get a wider tab to stay over it.
+
+      page 1  a numbered bold heading (which has to stay a heading), roman clauses, numbered
+              clauses, and a lettered list after a line that ends in a colon
+      page 2  the negative: row numbers more than 6 em from the text beside them, which is a
+              column of numbers and still has to be read as one
+      page 3  a bold title straight above bold numbered headings, all at body size: the number
+              keeps them from being read as a run of form labels (#375)
+    """
+    d = Doc(regular, bold)
+    body = b""
+
+    def clause(y, marker, lines, x=72, tab=36, font=b"F1", size=12):
+        out = text_ops(font, size, x, y, marker)
+        for i, line in enumerate(lines):
+            out += text_ops(font, size, x + tab, y - i * 15, line)
+        return out
+
+    body += clause(740, "1.", ["Introduction"], tab=54, font=b"F2", size=16)
+    body += clause(700, "I.", ["I HEREBY REVOKE all former wills whatsoever made by me",
+                               "before today and declare this to be my last will."])
+    body += clause(655, "II.", ["I APPOINT the person named below to hold the estate",
+                                "until the last of the gifts has been made."])
+    body += clause(610, "4.", ["any trustee may resign on thirty days of notice given",
+                               "in writing to the others."])
+    body += clause(565, "5.", ["if at any time there are more than two trustees then",
+                               "the majority decides."])
+    body += clause(520, "6.", ["no trustee has to give security."])
+    body += text_ops(b"F1", 12, 72, 480, "The remainder is given to them:")
+    body += clause(455, "a)", ["the first of them dies within sixty days; or"], x=108)
+    body += clause(430, "b)", ["the second of them refuses the gift."], x=108)
+    body += clause(395, "iii)", ["any dividends received from the shares; and"], tab=48)
+    body += clause(370, "iv)", ["any loans owing to the estate."], tab=48)
+    d.add_page(body)
+
+    body = b""
+    rows = ["Rent for the month of June", "Heat and light for June", "Repairs to the front door",
+            "Paint for the hallway", "Cleaning of the carpets", "Removal of the old stove"]
+    for i, row in enumerate(rows):
+        body += text_ops(b"F1", 12, 72, 700 - i * 20, "%d." % (i + 1))
+        body += text_ops(b"F1", 12, 172, 700 - i * 20, row)
+    d.add_page(body)
+
+    body = text_ops(b"F2", 12, 72, 740, "Purchase of Shares")
+    body += clause(710, "1.", ["Subscription"], tab=42, font=b"F2")
+    body += text_ops(b"F1", 12, 72, 680, "The buyer agrees to purchase the shares listed below at")
+    body += text_ops(b"F1", 12, 72, 665, "the price that is shown beside each of them.")
+    body += clause(630, "2.", ["Payment"], tab=42, font=b"F2")
+    body += text_ops(b"F1", 12, 72, 600, "The buyer pays for the shares on the day this agreement")
+    body += text_ops(b"F1", 12, 72, 585, "is signed by both of the parties.")
+    d.add_page(body)
+    return d.finish()
+
+
 def main():
     outdir = sys.argv[1] if len(sys.argv) > 1 else "tests/MegaPDF.Core.Tests/Fixtures/structure"
     os.makedirs(outdir, exist_ok=True)
@@ -829,6 +886,7 @@ def main():
         ("tiny-font-size.pdf", gen_tiny_font_size),
         ("tm-scaled-size.pdf", gen_tm_scaled_size),
         ("styled-run-edges.pdf", gen_styled_run_edges),
+        ("hanging-markers.pdf", gen_hanging_markers),
     )
     for name, gen in generators:
         data = gen(regular, bold)
