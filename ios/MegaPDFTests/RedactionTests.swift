@@ -98,6 +98,7 @@ final class RedactionTests: XCTestCase {
 
     /// #822, #887: a form keeps a second copy of itself, and a file can be attached. Neither is
     /// on the page, so the summary is the only place a person learns they went.
+    @MainActor
     func testWhatWasNeverOnThePageIsRemovedAndSaidSo() async throws {
         let word = "CANARY-42-XYZ"
         for (name, said) in [("xfa-hybrid-array", String(localized: "a hidden copy of the form")),
