@@ -3191,6 +3191,21 @@ because upper-case `.PDF` files are read, and rotated pages are judged correctly
 is gone (public 1,284 redacted, 201 refused; un 53 and 37), edits that do not read back 6 → 0 with no other edit
 changed, the vendor document is clean, and F1 and τ are as above.
 
+**#842, bold and italic edges in Markdown** (2026-12-27, kdocker3, `cmark` 0.30, whole documents). Asterisks a
+reader sees in running text that are not the document's own:
+
+| corpus | before | after | bold and italic runs read, before → after |
+|---|---|---|---|
+| private | 145,878 in 1,225 documents | 0 | 104,417 → 141,386 |
+| public | 414,709 in 349 | 0 | 394,129 → 522,906 |
+| ca | 12,994 in 92 | 0 | 5,668 → 8,967 |
+| un | 4,262 in 64 | 0 | 9,101 → 10,833 |
+| vendor | 7,022 in 20 | 0 | 5,220 → 6,705 |
+
+Headings, lists and other blocks are the same in every document but one, where a false list item is gone.
+`markdown-battery.sh`: 0 crashes, hangs and parse failures on all five. Asterisks still show inside list
+items that Markdown reads as code, which is #904.
+
 ## Reporting
 
 For each issue: what you clicked, what you expected, what happened, and the PDF

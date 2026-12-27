@@ -772,6 +772,37 @@ def gen_mixed(regular, bold):
     return d.finish()
 
 
+def gen_styled_run_edges(regular, bold):
+    """#842: where a bold or italic marker may stand. Each line is one paragraph of runs drawn end
+    to end; the spaces at their edges are what CommonMark will not have inside a marker. F3 and F4
+    are upright glyphs under an oblique name, which is what says italic."""
+    d = Doc(regular, bold)
+    italic = regular.add(d.add, "MegaPDFStructureFixture-Oblique")
+    both = bold.add(d.add, "MegaPDFStructureFixture-BoldOblique")
+    kits = {b"F1": regular, b"F2": bold, b"F3": regular, b"F4": bold}
+    lines = (
+        ((b"F2", "THE LAST WILL "), (b"F1", "of me, "), (b"F2", "NAME, "), (b"F1", "of the City.")),
+        ((b"F1", "Space before"), (b"F2", " inside bold"), (b"F1", " and after.")),
+        ((b"F1", "Only"), (b"F2", " "), (b"F1", "a space is bold.")),
+        ((b"F3", "An italic run "), (b"F1", "then plain, "), (b"F4", "both at once "), (b"F1", "then plain.")),
+        ((b"F1", "Marked "), (b"F2", "(a)"), (b"F1", "text cannot be bold, "), (b"F2", "(b)"), (b"F1", " can.")),
+        ((b"F2", "bold"), (b"F3", "italic"), (b"F1", " side by side.")),
+        ((b"F1", "10000"), (b"F2", "."), (b"F1", " is a number, not a list.")),
+    )
+    body = b""
+    y = 700
+    for line in lines:
+        x = 72.0
+        for font, text in line:
+            body += text_ops(font, 12, round(x, 3), y, text)
+            x += sum(kits[font].width(ord(c)) for c in text) * 12 / 1000
+        y -= 40
+    refs = d.font_refs
+    d.font_refs = lambda: refs() + b" /F3 %d 0 R /F4 %d 0 R" % (italic, both)
+    d.add_page(body)
+    return d.finish()
+
+
 def main():
     outdir = sys.argv[1] if len(sys.argv) > 1 else "tests/MegaPDF.Core.Tests/Fixtures/structure"
     os.makedirs(outdir, exist_ok=True)
@@ -797,6 +828,7 @@ def main():
         ("tagged-wrong.pdf", gen_tagged_wrong),
         ("tiny-font-size.pdf", gen_tiny_font_size),
         ("tm-scaled-size.pdf", gen_tm_scaled_size),
+        ("styled-run-edges.pdf", gen_styled_run_edges),
     )
     for name, gen in generators:
         data = gen(regular, bold)
