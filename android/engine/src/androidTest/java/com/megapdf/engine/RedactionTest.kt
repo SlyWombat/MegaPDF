@@ -240,8 +240,8 @@ class RedactionTest {
                 try {
                     val page = doc.openPage(0)
                     try {
-                        // The word itself: 18 pt Helvetica after "KEEP ", on the line at y 700.
-                        page.markForRedaction(PdfRect(130.0, 690.0, 270.0, 720.0))
+                        // The word alone, 18 pt Helvetica after "KEEP ": with a space on it, #893 hides the match.
+                        page.markForRedaction(PdfRect(127.0, 690.0, 266.0, 720.0))
                     } finally {
                         page.close()
                     }

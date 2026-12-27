@@ -105,9 +105,9 @@ final class RedactionTests: XCTestCase {
                              ("attachment", String(localized: "1 attached file"))] {
             let engine = PdfEngine.shared
             let doc = try await engine.open(try fixture(name))
-            // The word itself: 18 pt Helvetica after "KEEP ", on the line at y 700.
+            // The word alone, 18 pt Helvetica after "KEEP ": with a space on it, #893 hides the match.
             _ = try await engine.markForRedaction(doc, pageIndex: 0,
-                                                  rect: PdfRect(left: 130, bottom: 690, right: 270, top: 720))
+                                                  rect: PdfRect(left: 127, bottom: 690, right: 266, top: 720))
             let report = await engine.applyRedactions(doc)
             XCTAssertTrue(report.applied, "\(name) refusals: \(report.refusals)")
             XCTAssertEqual(report.counts.xfaForms, name == "attachment" ? 0 : 1, name)
