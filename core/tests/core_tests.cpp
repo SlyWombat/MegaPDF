@@ -2896,6 +2896,11 @@ void test_redaction_fixtures(const char* dir) {
         // the area rather than removed whole, which would take what they draw outside with
         // them (PDFium patch 0026).
         {"vector-straddle", {{0, 100, 650, 300, 700}}, 0, "a path crossing the edge of the area"},
+        // #823: entries that name each other as /Next. Apply, and the leak checker after it,
+        // followed them for ever; what guards this is that the test ends.
+        {"outline-next-loop", {}, 0, "two outline entries, each the other's /Next"},
+        {"outline-next-loop-canary", {}, 0, "the same, with the canary in a title"},
+        {"outline-child-loop", {}, 0, "an outline entry whose /First is its own parent"},
         // /Info and the XMP packet (patch 0027).
         {"metadata", {}, 0, "the canary in the document information and in XMP"},
         // The field's value leaves the AcroForm tree with its widget (patch 0028).

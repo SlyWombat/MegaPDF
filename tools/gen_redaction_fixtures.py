@@ -26,6 +26,9 @@ The fixtures, and what each is for:
   form-xobject.pdf       one form XObject drawn on two pages, the canary inside it
   form-field.pdf         an AcroForm text field whose value is the canary
   link.pdf               a link annotation whose URI carries the canary
+  outline-*.pdf          damaged outlines: entries naming each other as /Next, with and
+                         without the canary in a title, and a child whose /First is its
+                         own parent (#823)
   metadata.pdf           the canary in /Info and in the XMP packet
   vector-canary.pdf      the canary drawn as filled vector paths, no text at all
   vector-straddle.pdf    a rule crossing the area, which must be clipped not dropped
@@ -141,6 +144,38 @@ def gen_page_rotate_270():
 
 def gen_page_rotate_crop_unit():
     return _rotated(b"/Rotate 90 /CropBox [36 100 500 760] /UserUnit 2 ")
+
+
+def _outline(first, second):
+    # One page, then an outline of two entries whose links are given as they stand: object 5
+    # is the outline root, 6 and 7 the entries.
+    content = b"BT /F1 18 Tf 72 700 Td (KEEP CANARY-42-XYZ KEEP) Tj ET\n"
+    return build([
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        stream(b"", content),
+        b"<< /Type /Page /Parent 4 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R >> >> "
+        b"/Contents 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Outlines /First 6 0 R /Last 7 0 R /Count 2 >>",
+        first,
+        second,
+        b"<< /Type /Catalog /Pages 4 0 R /Outlines 5 0 R >>",
+    ])
+
+
+def gen_outline_next_loop():
+    return _outline(b"<< /Title (One) /Parent 5 0 R /Next 7 0 R /Prev 7 0 R >>",
+                    b"<< /Title (Two) /Parent 5 0 R /Next 6 0 R /Prev 6 0 R >>")
+
+
+def gen_outline_next_loop_canary():
+    return _outline(b"<< /Title (About CANARY-42-XYZ) /Parent 5 0 R /Next 7 0 R /Prev 7 0 R >>",
+                    b"<< /Title (Two) /Parent 5 0 R /Next 6 0 R /Prev 6 0 R >>")
+
+
+def gen_outline_child_loop():
+    return _outline(b"<< /Title (One) /Parent 5 0 R /First 7 0 R /Last 7 0 R /Count 1 >>",
+                    b"<< /Title (Two CANARY-42-XYZ) /Parent 6 0 R /First 6 0 R /Last 6 0 R /Count 1 >>")
 
 
 def gen_text_run_boundary():
@@ -693,6 +728,9 @@ FIXTURES = (
     ("form-xobject.pdf", gen_form_xobject),
     ("form-field.pdf", gen_form_field),
     ("link.pdf", gen_link),
+    ("outline-next-loop.pdf", gen_outline_next_loop),
+    ("outline-next-loop-canary.pdf", gen_outline_next_loop_canary),
+    ("outline-child-loop.pdf", gen_outline_child_loop),
     ("metadata.pdf", gen_metadata),
     ("vector-canary.pdf", gen_vector_canary),
     ("vector-straddle.pdf", gen_vector_straddle),
