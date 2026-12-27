@@ -14,6 +14,8 @@
 # name, a credential) is in tools/Linux-Packaging.md, "The Snap Store".
 name: megapdf
 title: MegaPDF
+# .github/workflows/snap.yml installs this base and gnome-46-2404-sdk (the extension's SDK)
+# through a retry before snapcraft runs (#865): change them there too.
 base: core24
 version: '@VERSION@'
 summary: '@SUMMARY@'

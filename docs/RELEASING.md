@@ -136,6 +136,13 @@ A job that a version bump cannot have broken and that passes on a re-run of the 
 is still recorded: file the flake as an issue rather than letting the retry hide it
 (2.4.0: Android `ShrinkForEmailTest`, #820).
 
+Two kinds need no new issue. A Snap Store or Android SDK download that fails is retried
+inside the job (`.github/scripts/snap-install-retry.sh`, `install-ndk.sh`,
+`install-android-cmake.sh`, #865); its `::warning::` lines say so, and only a job that ran
+out of tries is red. A job cancelled with "not acquired by Runner of type hosted" never ran:
+that is GitHub's queue for hosted Macs, and `gh run rerun <id> --failed` is the remedy (2.5.1:
+`pdfkit-spike`).
+
 ### 2.2 Corpus batteries, on kdocker3
 
 The corpora are on **kdocker3** — `~/pdf-test` (4,337 PDFs; `/mnt/pdf-test` here),
