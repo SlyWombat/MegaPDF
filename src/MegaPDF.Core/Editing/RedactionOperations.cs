@@ -449,6 +449,9 @@ public static class RedactionSummary
         // Annotations minus the fields already counted: a widget is both, and saying so
         // twice would read as more than was removed.
         Add(RedactionKind.Annotations, Math.Max(0, counts.Annotations - counts.FormFields));
+        // Two things that were never on the page, so the person could not have seen them go.
+        Add(RedactionKind.Attachments, counts.Attachments);
+        Add(RedactionKind.FormCopy, counts.XfaForms);
         return parts.Count == 0 ? nothing : string.Join(", ", parts);
     }
 
@@ -459,5 +462,9 @@ public static class RedactionSummary
         Images,
         FormFields,
         Annotations,
+        Attachments,
+
+        /// <summary>The form's second copy of itself, its XFA data (#822). Never more than one.</summary>
+        FormCopy,
     }
 }

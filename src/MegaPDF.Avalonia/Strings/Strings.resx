@@ -1222,6 +1222,18 @@
   <data name="RedactedAnnotationsOne" xml:space="preserve">
     <value>1 annotation</value>
   </data>
+  <data name="RedactedAttachments" xml:space="preserve">
+    <value>{0} attached files</value>
+    <comment>#822: part of the redaction summary, after annotations</comment>
+  </data>
+  <data name="RedactedAttachmentsOne" xml:space="preserve">
+    <value>1 attached file</value>
+    <comment>#822: part of the redaction summary, after annotations</comment>
+  </data>
+  <data name="RedactedFormCopy" xml:space="preserve">
+    <value>a hidden copy of the form</value>
+    <comment>#822: part of the redaction summary, after annotations</comment>
+  </data>
   <data name="RedactedNothing" xml:space="preserve">
     <value>nothing</value>
     <comment>The summary's list when a redaction removed no countable content (#173)</comment>

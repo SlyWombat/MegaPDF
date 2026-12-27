@@ -96,6 +96,31 @@ final class RedactionTests: XCTestCase {
         }
     }
 
+    /// #822, #887: a form keeps a second copy of itself, and a file can be attached. Neither is
+    /// on the page, so the summary is the only place a person learns they went.
+    @MainActor
+    func testWhatWasNeverOnThePageIsRemovedAndSaidSo() async throws {
+        let word = "CANARY-42-XYZ"
+        for (name, said) in [("xfa-hybrid-array", String(localized: "a hidden copy of the form")),
+                             ("attachment", String(localized: "1 attached file"))] {
+            let engine = PdfEngine.shared
+            let doc = try await engine.open(try fixture(name))
+            // The word alone, 18 pt Helvetica after "KEEP ": with a space on it, #893 hides the match.
+            _ = try await engine.markForRedaction(doc, pageIndex: 0,
+                                                  rect: PdfRect(left: 127, bottom: 690, right: 266, top: 720))
+            let report = await engine.applyRedactions(doc)
+            XCTAssertTrue(report.applied, "\(name) refusals: \(report.refusals)")
+            XCTAssertEqual(report.counts.xfaForms, name == "attachment" ? 0 : 1, name)
+            XCTAssertEqual(report.counts.attachments, name == "attachment" ? 1 : 0, name)
+            let summary = ViewerModel.describeRedaction(report.counts)
+            XCTAssertTrue(summary.contains(said), "\(name): \(summary)")
+            let saved = try await engine.save(doc)
+            await engine.close(doc)
+            XCTAssertNil(saved.range(of: Data(word.utf8)), name)
+            XCTAssertNil(saved.range(of: Data("/XFA".utf8)), name)
+        }
+    }
+
     func testAMarkCanBeTakenOffAgain() async throws {
         let engine = PdfEngine.shared
         let doc = try await engine.open(try fixture("demo"))
@@ -138,7 +163,7 @@ final class RedactionTests: XCTestCase {
     func testTheSummaryAndTheRefusalAreTranslated() throws {
         let app = Bundle(for: ViewerModel.self)
         let keys = ["1 area redacted: %@", "%@ areas redacted: %@", "%@ characters", "%@ images",
-                    "%@ form fields", "%@ annotations",
+                    "%@ form fields", "%@ annotations", "%@ attached files", "1 attached file", "a hidden copy of the form",
                     "MegaPDF couldn't remove everything you marked on page %@, so it removed nothing and left the file as it was."]
         for lang in ["fr-CA", "fr"] {
             guard let path = app.path(forResource: lang, ofType: "lproj"), let bundle = Bundle(path: path) else {
@@ -164,7 +189,7 @@ final class RedactionTests: XCTestCase {
     func testTheSummaryAndTheRefusalAreTranslatedInSpanish() throws {
         let app = Bundle(for: ViewerModel.self)
         let keys = ["1 area redacted: %@", "%@ areas redacted: %@", "%@ characters", "%@ images",
-                    "%@ form fields", "%@ annotations",
+                    "%@ form fields", "%@ annotations", "%@ attached files", "1 attached file", "a hidden copy of the form",
                     "MegaPDF couldn't remove everything you marked on page %@, so it removed nothing and left the file as it was."]
         for lang in ["es-419", "es"] {
             guard let path = app.path(forResource: lang, ofType: "lproj"), let bundle = Bundle(path: path) else {

@@ -1232,6 +1232,8 @@ coverage = "engine"
 tests = [
   "core/tests/core_tests.cpp::test_redaction_fixtures",
   "tests/MegaPDF.Core.Tests/RedactionApplyTests.cs::Apply_RemovesTheMarkedWord_FromTheExtractedTextAndFromTheBytes",
+  "core/tests/core_tests.cpp::test_redaction_xfa",
+  "tests/MegaPDF.Core.Tests/NativeStructSizeTests.cs::EveryStructTheCoreWritesIntoIsAsLongAsItsCTwin",
 ]
 manual = "TESTING.md::Open the saved copy **in Edge or Acrobat**"
 note = "RedactionApplyTests arrived with this map, because the cell was empty: the .NET apply path the Windows app takes had no test at all. It hunts for the word in the saved bytes the way tools/leakcheck does rather than asking the engine. No Windows self-test state marks and saves, so the UI above it is still uncovered."
@@ -1255,6 +1257,7 @@ entry = "ios/MegaPDF/ViewerView.swift::Overwrite the original"
 coverage = "ui"
 tests = [
   "ios/MegaPDFTests/RedactionTests.swift::apply",
+  "ios/MegaPDFTests/RedactionTests.swift::testWhatWasNeverOnThePageIsRemovedAndSaidSo",
   "ios/MegaPDFUITests/RedactionUITests.swift::testSaveIsReachableWithAMarkAndAsksBeforeRemoving",
   "ios/ui-test-lanes.txt::iphone/RedactionUITests/testSaveIsReachableWithAMarkAndAsksBeforeRemoving",
 ]

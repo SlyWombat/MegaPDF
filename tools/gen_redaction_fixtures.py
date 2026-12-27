@@ -366,6 +366,72 @@ def gen_form_field():
     return build(objs)
 
 
+def _flate(dict_extra, content):
+    return stream(dict_extra + b" /Filter /FlateDecode", zlib.compress(content))
+
+
+# #822: a hybrid form's second copy of itself. The field is the ordinary one a redaction of
+# the page's text has to leave working.
+XFA_DATASETS = (b"<xfa:datasets xmlns:xfa='http://www.xfa.org/schema/xfa-data/1.0/'><xfa:data><form1>"
+                b"<name>CANARY-42-XYZ</name><again>CANARY<!-- -->-42-XYZ</again></form1></xfa:data></xfa:datasets>")
+
+
+def _xfa_hybrid(as_array):
+    objs = []
+    add = lambda b: (objs.append(b), len(objs))[1]
+    font = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    content = add(stream(b"", b"BT /F1 18 Tf 72 700 Td (KEEP CANARY-42-XYZ KEEP) Tj ET\n"))
+    if as_array:
+        template = add(_flate(b"", b"<template xmlns='http://www.xfa.org/schema/xfa-template/2.8/'/>"))
+        xfa = b"[(template) %d 0 R (datasets) %d 0 R]" % (template, add(_flate(b"", XFA_DATASETS)))
+    else:
+        xfa = b"%d 0 R" % add(_flate(b"", b"<xdp:xdp xmlns:xdp='http://ns.adobe.com/xdp/'>" + XFA_DATASETS + b"</xdp:xdp>"))
+    page_num = len(objs) + 2
+    pages_num = len(objs) + 3
+    widget = add(b"<< /Type /Annot /Subtype /Widget /FT /Tx /T (other) /V (before) /DA (/F1 12 Tf 0 g) "
+                 b"/Rect [100 400 300 420] /F 4 /P %d 0 R >>" % page_num)
+    page = add(b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 %d 0 R >> >> "
+               b"/Contents %d 0 R /Annots [%d 0 R] >>" % (pages_num, font, content, widget))
+    assert page == page_num
+    pages = add(b"<< /Type /Pages /Kids [%d 0 R] /Count 1 >>" % page)
+    assert pages == pages_num
+    acro = add(b"<< /Fields [%d 0 R] /DR << /Font << /F1 %d 0 R >> >> /DA (/F1 12 Tf 0 g) /XFA %s >>"
+               % (widget, font, xfa))
+    add(b"<< /Type /Catalog /Pages %d 0 R /AcroForm %d 0 R >>" % (pages, acro))
+    return build(objs)
+
+
+def gen_xfa_hybrid_array():
+    return _xfa_hybrid(True)
+
+
+def gen_xfa_hybrid_stream():
+    return _xfa_hybrid(False)
+
+
+def _with_extra(catalog_extra, extra):
+    """One page with the canary, plus `extra` objects numbered from 3."""
+    objs = [b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            stream(b"", b"BT /F1 18 Tf 72 700 Td (KEEP CANARY-42-XYZ KEEP) Tj ET\n"), *extra]
+    n = len(objs)
+    objs.append(b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R >> >> "
+                b"/Contents 2 0 R >>" % (n + 2))
+    objs.append(b"<< /Type /Pages /Kids [%d 0 R] /Count 1 >>" % (n + 1))
+    objs.append(b"<< /Type /Catalog /Pages %d 0 R%s >>" % (n + 2, catalog_extra))
+    return build(objs)
+
+
+def gen_attachment():
+    return _with_extra(b" /Names << /EmbeddedFiles << /Names [(notes.txt) 4 0 R] >> >>",
+                       [_flate(b"/Type /EmbeddedFile", b"about CANARY-42-XYZ\n" * 4),
+                        b"<< /Type /Filespec /F (notes.txt) /UF (notes.txt) /EF << /F 3 0 R >> >>"])
+
+
+def gen_orphan():
+    """A compressed stream nothing refers to: in the file, and not in what qpdf shows of it."""
+    return _with_extra(b"", [_flate(b"", b"left behind: CANARY-42-XYZ\n" * 4)])
+
+
 def gen_link():
     objs = []
     add = lambda b: (objs.append(b), len(objs))[1]
@@ -753,6 +819,10 @@ FIXTURES = (
     ("form-xobject.pdf", gen_form_xobject),
     ("form-field.pdf", gen_form_field),
     ("link.pdf", gen_link),
+    ("attachment.pdf", gen_attachment),
+    ("orphan.pdf", gen_orphan),
+    ("xfa-hybrid-array.pdf", gen_xfa_hybrid_array),
+    ("xfa-hybrid-stream.pdf", gen_xfa_hybrid_stream),
     ("outline-next-loop.pdf", gen_outline_next_loop),
     ("outline-next-loop-canary.pdf", gen_outline_next_loop_canary),
     ("outline-child-loop.pdf", gen_outline_child_loop),

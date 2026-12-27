@@ -9,7 +9,7 @@
 //
 //   1. PDFium's own text extraction, per page             (the easy one)
 //   2. every stream decompressed by `qpdf --qdf --decode-level=all` (what any tool sees)
-//   3. the raw file, as ASCII, UTF-16LE, UTF-16BE, and as PDF hex-string digits
+//   3. the raw file, and every Flate stream in it whether or not anything refers to it, as ASCII, UTF-16LE, UTF-16BE, and as PDF hex-string digits
 //   4. /Info, the XMP packet, the outline, and every annotation
 //   5. the pixels inside the areas, which must be the redaction colour
 //
@@ -230,6 +230,149 @@ inline void CheckRawBytes(const std::vector<unsigned char>& file, const std::str
     for (const auto& form : Forms(canary)) {
         if (Contains(file, form.second.data(), form.second.size())) {
             out->push_back(Finding{"raw " + form.first, "the canary is in the file's bytes"});
+        }
+    }
+}
+
+// Decompresses the zlib stream at `in` (RFC 1950, 1951), up to `limit` bytes. What came out
+// before an error or the end of the input is kept: a damaged stream can leak as well as a
+// sound one. Written out here because the core tests build on every platform and link no
+// zlib of their own.
+inline std::vector<unsigned char> Inflate(const unsigned char* in, size_t size, size_t limit) {
+    std::vector<unsigned char> out;
+    if (size < 2 || (in[0] & 0x0F) != 8 || ((in[0] << 8) | in[1]) % 31 != 0 || (in[1] & 0x20) != 0) return out;
+    size_t at = 2;
+    unsigned int bits = 0;
+    int have = 0;
+    bool bad = false;
+    auto take = [&](int n) {
+        while (have < n) {
+            if (at >= size) { bad = true; return 0u; }
+            bits |= static_cast<unsigned int>(in[at++]) << have;
+            have += 8;
+        }
+        const unsigned int v = bits & ((1u << n) - 1);
+        bits >>= n;
+        have -= n;
+        return v;
+    };
+    struct Codes { int count[16]; int symbol[288]; };
+    auto build = [](Codes* c, const int* lengths, int n) {
+        for (int& k : c->count) k = 0;
+        for (int i = 0; i < n; i++) c->count[lengths[i]]++;
+        c->count[0] = 0;
+        int offset[16] = {};
+        for (int i = 1; i < 15; i++) offset[i + 1] = offset[i] + c->count[i];
+        for (int i = 0; i < n; i++) if (lengths[i] != 0) c->symbol[offset[lengths[i]]++] = i;
+    };
+    auto decode = [&](const Codes& c) {
+        int code = 0, first = 0, index = 0;
+        for (int len = 1; len < 16; len++) {
+            code |= static_cast<int>(take(1));
+            if (bad) return -1;
+            if (code - c.count[len] < first) return c.symbol[index + (code - first)];
+            index += c.count[len];
+            first = (first + c.count[len]) << 1;
+            code <<= 1;
+        }
+        bad = true;
+        return -1;
+    };
+    static const int kLenBase[] = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59,
+                                   67, 83, 99, 115, 131, 163, 195, 227, 258};
+    static const int kLenBits[] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
+    static const int kDistBase[] = {1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769,
+                                    1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+    static const int kDistBits[] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11,
+                                    12, 12, 13, 13};
+    static const int kOrder[] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
+    for (bool last = false; !last && !bad;) {
+        last = take(1) != 0;
+        const unsigned int type = take(2);
+        if (bad || type == 3) break;
+        if (type == 0) {
+            bits = 0;
+            have = 0;
+            if (at + 4 > size) break;
+            size_t n = in[at] | (in[at + 1] << 8);
+            at += 4;
+            n = (std::min)({n, size - at, limit - out.size()});
+            out.insert(out.end(), in + at, in + at + n);
+            at += n;
+            if (out.size() >= limit) break;
+            continue;
+        }
+        int lengths[320] = {};
+        int nlen = 288, ndist = 30;
+        if (type == 1) {
+            for (int i = 0; i < 288; i++) lengths[i] = i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8;
+            for (int i = 0; i < 30; i++) lengths[288 + i] = 5;
+        } else {
+            nlen = static_cast<int>(take(5)) + 257;
+            ndist = static_cast<int>(take(5)) + 1;
+            const int ncode = static_cast<int>(take(4)) + 4;
+            if (bad || nlen > 286 || ndist > 30) break;
+            int code_lengths[19] = {};
+            for (int i = 0; i < ncode; i++) code_lengths[kOrder[i]] = static_cast<int>(take(3));
+            Codes lencode{};
+            build(&lencode, code_lengths, 19);
+            for (int i = 0; i < nlen + ndist && !bad;) {
+                const int symbol = decode(lencode);
+                if (symbol < 0) break;
+                if (symbol < 16) { lengths[i++] = symbol; continue; }
+                if (symbol == 16 && i == 0) { bad = true; break; }
+                const int value = symbol == 16 ? lengths[i - 1] : 0;
+                int repeat = symbol == 16 ? 3 + static_cast<int>(take(2))
+                           : symbol == 17 ? 3 + static_cast<int>(take(3)) : 11 + static_cast<int>(take(7));
+                if (i + repeat > nlen + ndist) { bad = true; break; }
+                while (repeat-- > 0) lengths[i++] = value;
+            }
+            if (bad) break;
+        }
+        Codes literals{}, distances{};
+        build(&literals, lengths, nlen);
+        build(&distances, lengths + nlen, ndist);
+        while (!bad && out.size() < limit) {
+            int symbol = decode(literals);
+            if (symbol < 0 || symbol == 256) break;
+            if (symbol < 256) { out.push_back(static_cast<unsigned char>(symbol)); continue; }
+            symbol -= 257;
+            if (symbol >= 29) { bad = true; break; }
+            const int length = kLenBase[symbol] + static_cast<int>(take(kLenBits[symbol]));
+            const int d = decode(distances);
+            if (d < 0 || d >= 30) { bad = true; break; }
+            const size_t distance = static_cast<size_t>(kDistBase[d]) + take(kDistBits[d]);
+            if (bad || distance > out.size()) { bad = true; break; }
+            for (int i = 0; i < length; i++) out.push_back(out[out.size() - distance]);
+        }
+        if (out.size() >= limit) break;
+    }
+    return out;
+}
+
+// 3b. Every Flate stream in the raw file, found by its keyword and not through the
+// cross-reference table. qpdf (below) writes only what the document still refers to, so text
+// left in an object nothing points at any more is in the file and not in what qpdf shows
+// (#822). An encrypted file's streams do not decompress and are passed over.
+inline void CheckInflatedStreams(const std::vector<unsigned char>& file, const std::string& canary,
+                                 std::vector<Finding>* out) {
+    static const std::string kStream = "stream";
+    const auto forms = Forms(canary);
+    std::vector<bool> found(forms.size(), false);
+    auto from = file.begin();
+    while (true) {
+        const auto hit = std::search(from, file.end(), kStream.begin(), kStream.end());
+        if (hit == file.end()) return;
+        from = hit + static_cast<long>(kStream.size());
+        if (hit - file.begin() >= 3 && std::equal(hit - 3, hit, "end")) continue;
+        size_t at = static_cast<size_t>(from - file.begin());
+        if (at < file.size() && file[at] == '\r') at++;
+        if (at < file.size() && file[at] == '\n') at++;
+        const std::vector<unsigned char> data = Inflate(file.data() + at, file.size() - at, 256u << 20);
+        for (size_t i = 0; i < forms.size(); i++) {
+            if (found[i] || !Contains(data, forms[i].second.data(), forms[i].second.size())) continue;
+            found[i] = true;
+            out->push_back(Finding{"inflated " + forms[i].first, "the canary is in a compressed stream of the file"});
         }
     }
 }
@@ -496,6 +639,7 @@ inline std::vector<Finding> Check(const std::string& redacted_path, const std::s
         return findings;
     }
     CheckRawBytes(file, canary, &findings);
+    CheckInflatedStreams(file, canary, &findings);
     if (qpdf_ran != nullptr) {
         *qpdf_ran = CheckDecodedStreams(redacted_path, redacted_path + ".qdf", canary, &findings);
     }

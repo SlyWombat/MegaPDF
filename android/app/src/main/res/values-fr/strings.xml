@@ -319,6 +319,10 @@
     <string name="redacted_annotations">%1$s annotations</string>
     <!-- #173 — new French, for francophone review -->
     <string name="redacted_annotations_one">1 annotation</string>
+    <!-- FR-REVIEW #822 — new, not yet read by the reviewer. -->
+    <string name="redacted_attachments">%1$s fichiers joints</string>
+    <string name="redacted_attachments_one">1 fichier joint</string>
+    <string name="redacted_form_copy">une copie cachée du formulaire</string>
     <!-- The summary's list when a redaction removed no countable content (#173). #173 — new French, for francophone review -->
     <string name="redacted_nothing">rien</string>
     <!-- Shown when a redaction fails closed (#173). #173 — new French, for francophone review -->

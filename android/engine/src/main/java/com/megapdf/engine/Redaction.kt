@@ -41,6 +41,9 @@ enum class RedactionRefusalReason(val code: Int) {
     /** The engine refused a step. */
     ENGINE(7),
 
+    /** A dynamic XFA form: its page is only a placeholder, with nothing on it to redact (#822). */
+    XFA_FORM(8),
+
     /** A reason this build of the app does not know about. */
     UNKNOWN(0);
 
@@ -73,6 +76,8 @@ data class RedactionCounts(
     val structureEntries: Int = 0,
     val pageLabels: Int = 0,
     val metadataFields: Int = 0,
+    val attachments: Int = 0,
+    val xfaForms: Int = 0,
 )
 
 /**
@@ -90,7 +95,7 @@ data class RedactionReport(
 
     companion object {
         internal fun decode(packed: IntArray): RedactionReport {
-            if (packed.size < 21) {
+            if (packed.size < 23) {
                 return RedactionReport(applied = false, status = -1, counts = RedactionCounts(), refusals = emptyList())
             }
             val counts = RedactionCounts(
@@ -99,10 +104,11 @@ data class RedactionReport(
                 softMasks = packed[9], paths = packed[10], shadings = packed[11], formXObjects = packed[12],
                 annotations = packed[13], formFields = packed[14], links = packed[15], outlineEntries = packed[16],
                 structureEntries = packed[17], pageLabels = packed[18], metadataFields = packed[19],
+                attachments = packed[20], xfaForms = packed[21],
             )
-            val refusalCount = packed[20]
+            val refusalCount = packed[22]
             val refusals = (0 until refusalCount).mapNotNull { i ->
-                val at = 21 + i * 2
+                val at = 23 + i * 2
                 if (at + 1 >= packed.size) null
                 else RedactionRefusal(packed[at], RedactionRefusalReason.of(packed[at + 1]))
             }
@@ -117,7 +123,8 @@ data class RedactionReport(
  * things in the same order.
  */
 object RedactionSummary {
-    enum class Kind { CHARACTERS, IMAGES, FORM_FIELDS, ANNOTATIONS }
+    /** [FORM_COPY] is the form's second copy of itself, its XFA data (#822). Never more than one. */
+    enum class Kind { CHARACTERS, IMAGES, FORM_FIELDS, ANNOTATIONS, ATTACHMENTS, FORM_COPY }
 
     fun removed(
         counts: RedactionCounts,
@@ -136,6 +143,9 @@ object RedactionSummary {
         // Annotations less the fields already counted: a widget is both, and saying so
         // twice would read as more than was removed.
         add(Kind.ANNOTATIONS, maxOf(0, counts.annotations - counts.formFields))
+        // Two things that were never on the page, so the person could not have seen them go.
+        add(Kind.ATTACHMENTS, counts.attachments)
+        add(Kind.FORM_COPY, counts.xfaForms)
         return if (parts.isEmpty()) nothing else parts.joinToString(", ")
     }
 }

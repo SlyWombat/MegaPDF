@@ -184,7 +184,7 @@ rather than trust this list):
 | battery | line | issue |
 |---|---|---|
 | structure | public corpus F1 0.981815 | #498 |
-| redaction | 9 documents leave the redacted word in an `/XFA` packet | #822 |
+| redaction | 2 public documents (one qpdf test file, twice) keep the word in the page's old content | #902 |
 | pages | 9 "REFUSED, other" on the public corpus | #445 |
 
 The time is a gate too (§5, #704): compare per-document times against the previous release's

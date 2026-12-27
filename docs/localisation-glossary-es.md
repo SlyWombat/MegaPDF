@@ -342,6 +342,8 @@ refers to the same row in the French file.
 | Overwrite the original | Sobrescribir el original |  |
 | -redacted | -censurado | sufijo del nombre de archivo |
 | {0} areas redacted: {1} | {0} áreas censuradas: {1} |  |
+| {0} attached files | {0} archivos adjuntos | one is *1 archivo adjunto*. ES-REVIEW #822 |
+| a hidden copy of the form | una copia oculta del formulario | the form's XFA data; lower case, it sits in a list. ES-REVIEW #822 |
 | {0} off | {0} desactivado |  |
 | Nothing was removed | No se quitó nada |  |
 | About MegaPDF | Acerca de MegaPDF |  |

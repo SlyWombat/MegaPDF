@@ -3188,8 +3188,25 @@ because upper-case `.PDF` files are read, and rotated pages are judged correctly
   did not read back (#824).
 
 **With the fixes for #823, #824, #893 and #894 together** (redaction, edits and structure): the hang
-is gone (public 1,284 redacted, 201 refused; un 53 and 37), edits that do not read back 6 → 0 with no other edit
-changed, the vendor document is clean, and F1 and τ are as above.
+is gone (public 1,284 redacted, 201 refused; un 53 and 37), edits that do not read back 6 → 0, 33 edits that
+were refused for want of a glyph now work (#824; 15 private, 17 public, 1 un), the vendor document is clean, and F1 and τ are as above.
+
+**With #822 and #881, PDFium at 35 patches** (and #823, #824; not #893 or #894), same machine:
+
+| corpus | redacted / refused | of those, XFA form | leaked | changed outside | hung |
+|---|---|---|---|---|---|
+| private | 3,082 / 1,181 | 0 | 0 | 1 | 0 |
+| public | 1,277 / 208 | 7 | 2 | 0 | 0 |
+| ca | 27 / 107 | 38 | 0 | 0 | 0 |
+| un | 53 / 37 | 0 | 0 | 0 | 0 |
+| vendor | 9 / 17 | 0 | 0 | 1 | 0 |
+
+- **The Canadian refusals are intended:** 38 government forms whose page only says to install Adobe
+  Reader. Redacting them used to report success on that placeholder.
+- **The 2 leaks** are one qpdf test file and its copy, and not XFA: the trailer has a key of its own that
+  points at the page's old content (#902). **The 2 "changed outside"** are #894.
+- **Structure** (the public corpus was not run): F1 and τ identical, median ms per page 7.45 → 7.01
+  private, 7.93 → 6.69 un. **Edits:** the new PDFium changed none; the differences from the baseline are #824's.
 
 **#842, bold and italic edges in Markdown** (2026-12-27, kdocker3, `cmark` 0.30, whole documents). Asterisks a
 reader sees in running text that are not the document's own:

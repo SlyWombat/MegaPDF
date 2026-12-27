@@ -2910,6 +2910,17 @@ void test_redaction_fixtures(const char* dir) {
         // The field's value leaves the AcroForm tree with its widget (patch 0028).
         {"form-field", {{0, 120, 688, 280, 712}}, 0, "an AcroForm field whose value is the canary"},
 #endif
+        // An embedded file whose bytes carry the word (#822 checked that its data goes too).
+        {"attachment", {}, 0, "an attached file that carries the canary"},
+        // Left behind in the source by whatever wrote it. PDFium saves only what is referred to.
+        {"orphan", {}, 0, "a compressed stream nothing refers to"},
+#if MEGAPDF_PDFIUM_PATCHES >= 35
+        // #822: the form's second copy of itself, as XML (patch 0035).
+        {"xfa-hybrid-array", {}, 0, "a hybrid XFA form, its packets in an array"},
+        {"xfa-hybrid-stream", {}, 0, "a hybrid XFA form, its packets in one stream"},
+#else
+        {"xfa-hybrid-array", {}, MEGAPDF_REDACT_XFA_FORM, "an XFA form this PDFium cannot clean"},
+#endif
         // Not a gap in the design: PDFium's writer does not write back an edit made inside
         // a form XObject at all, and giving a form a stream of its own is an upstream change
         // rather than a patch (tools/pdfium/README.md). Refusing is the contract.
@@ -3008,6 +3019,82 @@ void test_redaction_fixtures(const char* dir) {
             check(pixels.inside > 0, what + ": the areas have pixels to judge");
         }
         std::filesystem::remove(scratch);
+    }
+}
+
+// #822: what a redaction does with XFA, the form's second copy of itself, beyond the word
+// being gone (test_redaction_fixtures has that).
+void test_redaction_xfa(const char* dir) {
+    auto redact = [&](Doc& doc, const megapdf_redact_options* options, megapdf_redaction_counts* counts,
+                      megapdf_redaction_refusal* refusal) {
+        {
+            // The canary where it is drawn; the dynamic form has none, so its first line.
+            auto areas = redaction_areas_from_search(doc.doc, "CANARY-42-XYZ");
+            if (areas.empty()) areas.push_back(leakcheck::Area{0, 72, 690, 200, 720});
+            Page page(doc.doc, 0);
+            megapdf_rect r{areas[0].left, areas[0].bottom, areas[0].right, areas[0].top};
+            megapdf_redaction_mark(page.page, &r, nullptr);
+        }
+        megapdf_redaction_report* report = nullptr;
+        const int rc = megapdf_redact_apply(doc.doc, options, &report);
+        megapdf_redaction_report_counts(report, counts);
+        if (refusal != nullptr) megapdf_redaction_refusals(report, refusal, 1);
+        megapdf_redaction_report_free(report);
+        return rc;
+    };
+    auto contains = [](const std::vector<unsigned char>& bytes, const std::string& s) {
+        return std::search(bytes.begin(), bytes.end(), s.begin(), s.end()) != bytes.end();
+    };
+    // A dynamic form is nothing but its XFA: refused, with the document as it was.
+    {
+        Doc doc(std::string(dir) + "/dynamic-xfa.pdf");
+        check(doc.doc != nullptr, "#822 dynamic-xfa.pdf opens");
+        if (doc.doc == nullptr) return;
+        megapdf_redaction_counts counts{};
+        megapdf_redaction_refusal refusal{};
+        check(redact(doc, nullptr, &counts, &refusal) == MEGAPDF_ERR_REDACT && refusal.reason == MEGAPDF_REDACT_XFA_FORM,
+              "#822 a dynamic XFA form is refused, and the reason says so", std::to_string(refusal.reason));
+        check(megapdf_redaction_mark_count(doc.doc) == 1 && megapdf_redaction_poisoned(doc.doc) == 0,
+              "#822 the refusal leaves the marks and does not poison the document");
+        std::vector<unsigned char> saved;
+        check(megapdf_save(doc.doc, collect, &saved) == MEGAPDF_OK && contains(saved, "/XFA"),
+              "#822 the refused form still has its XFA");
+        check((megapdf_document_flags(doc.doc) & MEGAPDF_DOC_DYNAMIC_XFA) != 0, "#822 and is still a dynamic form");
+    }
+    // An ordinary document has none to remove, and the attachment is counted.
+    {
+        Doc doc(std::string(dir) + "/attachment.pdf");
+        megapdf_redaction_counts counts{};
+        check(redact(doc, nullptr, &counts, nullptr) == MEGAPDF_OK && counts.xfa_forms == 0 && counts.attachments == 1,
+              "#822 no XFA counts as none, and the attached file is counted");
+    }
+#if MEGAPDF_PDFIUM_PATCHES >= 35
+    for (const char* name : {"xfa-hybrid-array", "xfa-hybrid-stream"}) {
+        const std::string what = std::string("#822 ") + name;
+        Doc doc(std::string(dir) + "/" + name + ".pdf");
+        check(doc.doc != nullptr, what + " opens");
+        if (doc.doc == nullptr) continue;
+        // The XML is the form, not a description of it: keeping metadata does not keep it.
+        megapdf_redact_options options{};
+        options.keep_metadata = 1;
+        megapdf_redaction_counts counts{};
+        check(redact(doc, &options, &counts, nullptr) == MEGAPDF_OK && counts.xfa_forms == 1,
+              what + ": the XFA is removed and counted", std::to_string(counts.xfa_forms));
+        std::vector<unsigned char> saved;
+        check(megapdf_save(doc.doc, collect, &saved) == MEGAPDF_OK, what + " saves");
+        check(!contains(saved, "/XFA"), what + ": the saved file has no /XFA");
+        std::vector<leakcheck::Finding> left;
+        leakcheck::CheckInflatedStreams(saved, "xfa.org", &left);
+        check(left.empty(), what + ": none of the packets is left in the file");
+        check(contains(saved, "(other)") && contains(saved, "(before)"), what + ": the ordinary field and its value stay");
+    }
+#endif
+    // The checker sees what qpdf does not show it: a stream nothing refers to.
+    {
+        const std::string path = std::string(dir) + "/orphan.pdf";
+        std::vector<leakcheck::Finding> qpdf, raw;
+        leakcheck::CheckInflatedStreams(leakcheck::ReadFile(path), "left behind: CANARY-42-XYZ", &raw);
+        check(raw.size() == 1, "#822 the leak checker finds text in a stream nothing refers to");
     }
 }
 
@@ -10961,6 +11048,7 @@ int main(int argc, char** argv) {
     test_redaction_marks(argv[1]);
     test_redaction_fixtures(argv[1]);
     test_redaction_fails_closed(argv[1]);
+    test_redaction_xfa(argv[1]);
     test_redaction_clears_undo(argv[1]);
     test_xref_entries_are_findable(argv[1]);
     test_large_file_xref();
