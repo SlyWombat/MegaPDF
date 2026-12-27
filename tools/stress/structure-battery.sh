@@ -261,7 +261,7 @@ while IFS= read -r pdf; do
             ;;
         *) crashed=$((crashed + 1)) ;;
     esac
-done < <(find "$CORPUS" -type f -name '*.pdf' -print | sort)
+done < <(find "$CORPUS" -type f -iname '*.pdf' -print | sort)
 
 elapsed=$(( $(date +%s) - started ))
 
