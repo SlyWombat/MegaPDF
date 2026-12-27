@@ -3188,8 +3188,8 @@ because upper-case `.PDF` files are read, and rotated pages are judged correctly
   did not read back (#824).
 
 **With the fixes for #823, #824, #893 and #894 together** (redaction, edits and structure): the hang
-is gone (public 1,284 redacted, 201 refused; un 53 and 37), edits that do not read back 6 → 0, 32 edits that
-were refused for want of a glyph now work (#824; 15 private, 16 public, 1 un), the vendor document is clean, and F1 and τ are as above.
+is gone (public 1,284 redacted, 201 refused; un 53 and 37), edits that do not read back 6 → 0, 33 edits that
+were refused for want of a glyph now work (#824; 15 private, 17 public, 1 un), the vendor document is clean, and F1 and τ are as above.
 
 **With #822 and #881, PDFium at 35 patches** (and #823, #824; not #893 or #894), same machine:
 
