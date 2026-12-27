@@ -447,6 +447,10 @@ follow in the issues #142 tracks, with no change to this section.
    matters for text a form XObject draws). A later phase adds the tagged-PDF path with a
    trust rule, and a page falls back to heuristics whenever the tree cannot be trusted; the
    two are never merged on one page.
+6. **A bold or italic marker is written only where a Markdown reader takes it for one** (#842).
+   White space at the edge of a styled run goes outside its markers, or is dropped at the edge
+   of a line. A run whose markers would still not be read, such as `**(a)**text`, is written
+   plain, because lost emphasis is better than asterisks that are not in the document.
 
 #### Planned for 2.6 (decided 2026-12-27, **not built yet**)
 
@@ -457,7 +461,6 @@ delete it here, in the PR that ships it. Design and measurements are on the issu
 - **A list marker stays with its text** across a tab gap of up to 6 em (#836).
 - **A lettered or roman item is written as it stands**, `iii) text`, as a paragraph. Markdown has no
   lettered lists, and an added `1.` is not in the document (#841).
-- **Style markers never touch white space on the inside**, so bold and italic always render (#842).
 - **A page number is recognised by counting up by one over three or more pages**, wherever it sits on
   the page, tagged or not. A sentence that runs over the page end is joined in Markdown, unless page
   markers were asked for (#837).
