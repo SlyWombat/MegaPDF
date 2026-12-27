@@ -671,7 +671,7 @@ final class ViewerModel: ObservableObject {
         case .layoutGuard:
             why = String(localized: "Removing it would change the page outside the areas you marked.")
         case .xfaForm:
-            why = String(localized: "This form can only be filled in using Adobe Reader.")
+            why = String(localized: "This form needs Adobe Reader to fill in.")
         default:
             why = String(localized: "MegaPDF couldn't take that content apart safely.")
         }
