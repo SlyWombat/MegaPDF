@@ -34,21 +34,14 @@ public sealed class BusyStateTests
         return (new BusyState(ShowAfter, MinimumVisible, context: null, time), time);
     }
 
-    /// <summary>
-    /// Advances the clock and lets the continuations it released actually run. FakeTimeProvider
-    /// fires its timers synchronously, but the awaiting continuation inside BusyState is posted
-    /// to the thread pool, so a bare Advance can return before the state has published. Yielding
-    /// is not a timing margin: it waits for scheduled work, not for a duration.
-    /// </summary>
-    private static async Task AdvanceAsync(FakeTimeProvider time, TimeSpan by)
-    {
-        time.Advance(by);
-        for (var i = 0; i < 100; i++)
-            await Task.Yield();
-    }
+    // #869: there is no helper that advances the clock and then waits. BusyState's delays are
+    // timers whose callbacks publish themselves, and FakeTimeProvider runs a due callback inside
+    // Advance, so the state has published by the time Advance returns. The helper this replaced
+    // advanced and then yielded 100 times for a thread-pool continuation to publish; on a loaded
+    // macOS runner 100 was once not enough (a release tag's run, 2026-11-16).
 
     [Fact]
-    public async Task QuickWork_DisablesAtOnce_AndNeverShowsTheIndicator()
+    public void QuickWork_DisablesAtOnce_AndNeverShowsTheIndicator()
     {
         var (busy, time) = NewControlledState();
         var operation = busy.Begin("Saving…");
@@ -58,22 +51,22 @@ public sealed class BusyStateTests
         Assert.False(busy.IsBusy);
 
         // Well past the show delay: work that finished first must never flash an indicator.
-        await AdvanceAsync(time, ShowAfter * 2);
+        time.Advance(ShowAfter * 2);
         Assert.False(busy.IsIndicatorVisible);
     }
 
     [Fact]
-    public async Task SlowWork_ShowsTheIndicatorAfterTheDelay_AndKeepsItUpForTheMinimum()
+    public void SlowWork_ShowsTheIndicatorAfterTheDelay_AndKeepsItUpForTheMinimum()
     {
         var (busy, time) = NewControlledState();
         var operation = busy.Begin("Saving…");
         Assert.False(busy.IsIndicatorVisible);
 
         // Not yet: one tick short of the delay the indicator still owes.
-        await AdvanceAsync(time, ShowAfter - TimeSpan.FromMilliseconds(1));
+        time.Advance(ShowAfter - TimeSpan.FromMilliseconds(1));
         Assert.False(busy.IsIndicatorVisible);
 
-        await AdvanceAsync(time, TimeSpan.FromMilliseconds(1));
+        time.Advance(TimeSpan.FromMilliseconds(1));
         Assert.True(busy.IsIndicatorVisible);
         Assert.True(busy.ShowsStrip);
         Assert.False(busy.ShowsPageSpinner);
@@ -87,10 +80,48 @@ public sealed class BusyStateTests
         Assert.Equal("Saving…", busy.Label);
 
         // Still up one tick before the minimum is served, gone once it is.
-        await AdvanceAsync(time, MinimumVisible - TimeSpan.FromMilliseconds(1));
+        time.Advance(MinimumVisible - TimeSpan.FromMilliseconds(1));
         Assert.True(busy.IsIndicatorVisible);
-        await AdvanceAsync(time, TimeSpan.FromMilliseconds(1));
+        time.Advance(TimeSpan.FromMilliseconds(1));
         Assert.False(busy.IsIndicatorVisible);
+    }
+
+    [Fact]
+    public void AdvancePublishesBeforeItReturns()
+    {
+        // #869: the indicator, and the change notification a binding hears, are both there the
+        // moment the clock reaches the delay. Nothing is left for a pool thread to finish.
+        var (busy, time) = NewControlledState();
+        var heard = new List<bool>();
+        busy.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(BusyState.IsIndicatorVisible))
+                heard.Add(busy.IsIndicatorVisible);
+        };
+        using var operation = busy.Begin("Saving…");
+
+        time.Advance(ShowAfter);
+        Assert.True(busy.IsIndicatorVisible);
+        Assert.Equal(new[] { true }, heard);
+    }
+
+    [Fact]
+    public void ASupersededShowTimer_DoesNothing()
+    {
+        // Work that ends before the delay leaves its timer behind; work begun after it gets a
+        // timer of its own. Only the second may show the indicator, and only at its own time.
+        var (busy, time) = NewControlledState();
+        busy.Begin("Saving…").Dispose();
+        time.Advance(ShowAfter / 2);
+        using var second = busy.Begin("Checking the saved file…");
+
+        time.Advance(ShowAfter / 2);                     // the first timer's due time
+        Assert.False(busy.IsIndicatorVisible);
+        time.Advance(ShowAfter / 2 - TimeSpan.FromMilliseconds(1));
+        Assert.False(busy.IsIndicatorVisible);
+        time.Advance(TimeSpan.FromMilliseconds(1));      // the second one's
+        Assert.True(busy.IsIndicatorVisible);
+        Assert.Equal("Checking the saved file…", busy.Label);
     }
 
     [Fact]
@@ -287,12 +318,12 @@ public sealed class BusyStateTests
     }
 
     [Fact]
-    public async Task CancelReachesOnlyRunningWork_NotTheIndicatorOnItsWayOut()
+    public void CancelReachesOnlyRunningWork_NotTheIndicatorOnItsWayOut()
     {
         var (busy, time) = NewControlledState();
         var shrink = busy.Begin("Making a smaller copy…", cancellable: true);
         shrink.Report(300, 1000);
-        await AdvanceAsync(time, ShowAfter);
+        time.Advance(ShowAfter);
         Assert.True(busy.IsIndicatorVisible);
         Assert.True(busy.CanCancel);
 
@@ -313,7 +344,7 @@ public sealed class BusyStateTests
         busy.RequestCancel(); // must be a no-op, and must not throw on the disposed source
         Assert.False(busy.IsCancelling);
 
-        await AdvanceAsync(time, MinimumVisible);
+        time.Advance(MinimumVisible);
         Assert.False(busy.IsIndicatorVisible);
     }
 

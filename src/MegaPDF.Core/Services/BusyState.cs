@@ -60,6 +60,9 @@ public sealed class BusyState : INotifyPropertyChanged
 
     // Guarded by _gate.
     private int _generation;
+    // The one timer that matters: showing and hiding exclude each other through _generation,
+    // so starting a timer disposes the one before it (#869).
+    private ITimer? _timer;
     private bool _indicatorShown;
     private TimeSpan _shownAt;
     private Operation? _lastShown;
@@ -106,6 +109,12 @@ public sealed class BusyState : INotifyPropertyChanged
     /// diffs could not reach any of this code, which teaches everyone to re-run a red check
     /// without reading it. One provider makes the whole window deterministic instead of
     /// widening a margin and hoping.
+    ///
+    /// #869: the delays are timers from this provider whose callbacks publish themselves, not
+    /// awaited Task.Delays. An awaited delay resumed on the thread pool, so even with a fake
+    /// clock a test still had to wait for a pool thread to publish, and on a loaded runner it
+    /// sometimes had not. A fake clock's Advance now runs the callback, and so publishes,
+    /// before it returns.
     /// </param>
     public BusyState(TimeSpan showAfter, TimeSpan minimumVisible, SynchronizationContext? context, TimeProvider time)
     {
@@ -238,7 +247,7 @@ public sealed class BusyState : INotifyPropertyChanged
         }
         Publish();
         if (showTimer is { } generation)
-            _ = ShowLaterAsync(generation);
+            StartTimer(_ => ShowDue(generation), _showAfter);
         return operation;
     }
 
@@ -273,18 +282,61 @@ public sealed class BusyState : INotifyPropertyChanged
         }
     }
 
-    private async Task ShowLaterAsync(int generation)
+    /// <summary>
+    /// Replaces the pending timer with one for <paramref name="callback"/>. The timer is made
+    /// unarmed and stored under the gate, then armed outside it: a timer due at once cannot run
+    /// before the field holds it, and a fake clock that runs a due callback on the spot does not
+    /// run it, and every subscriber it publishes to, while this thread holds the gate.
+    /// </summary>
+    private void StartTimer(TimerCallback callback, TimeSpan due)
     {
-        await Task.Delay(_showAfter, _time).ConfigureAwait(false);
+        ITimer timer;
         lock (_gate)
         {
+            _timer?.Dispose();
+            _timer = timer = _time.CreateTimer(callback, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+        try
+        {
+            timer.Change(due, Timeout.InfiniteTimeSpan);
+        }
+        catch (ObjectDisposedException)
+        {
+            // A newer Begin or End replaced it in between; that one's generation rules, so
+            // this callback had nothing left to do.
+        }
+    }
+
+    /// <summary>
+    /// A timer callback must not throw: on a thread-pool thread an exception ends the app, where
+    /// the awaited delay this replaced kept it in a Task nobody observed. With no context to post
+    /// to, publishing runs the subscribers right here.
+    /// </summary>
+    private void RunTimerCallback(Action body)
+    {
+        try
+        {
+            body();
+        }
+        catch (Exception e)
+        {
+            Debug.Fail($"BusyState timer callback threw: {e}");
+        }
+    }
+
+    private void ShowDue(int generation) => RunTimerCallback(() =>
+    {
+        lock (_gate)
+        {
+            // Disposing a timer does not stop a callback that has already started, so the
+            // generation is still the test of whether this one is current.
             if (generation != _generation || _operations.Count == 0 || _indicatorShown)
                 return;
             _indicatorShown = true;
             _shownAt = Elapsed;
         }
         Publish();
-    }
+    });
 
     private void End(Operation operation)
     {
@@ -315,12 +367,11 @@ public sealed class BusyState : INotifyPropertyChanged
         foreach (var waiter in waiters ?? [])
             waiter.TrySetResult();
         if (hideAfter is { } delay)
-            _ = HideLaterAsync(generation, delay);
+            StartTimer(_ => HideDue(generation), delay);
     }
 
-    private async Task HideLaterAsync(int generation, TimeSpan delay)
+    private void HideDue(int generation) => RunTimerCallback(() =>
     {
-        await Task.Delay(delay, _time).ConfigureAwait(false);
         lock (_gate)
         {
             if (generation != _generation || _operations.Count > 0)
@@ -328,7 +379,7 @@ public sealed class BusyState : INotifyPropertyChanged
             _indicatorShown = false;
         }
         Publish();
-    }
+    });
 
     private void Publish()
     {
