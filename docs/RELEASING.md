@@ -175,10 +175,10 @@ rather than trust this list):
 | battery | line | issue |
 |---|---|---|
 | structure | public corpus F1 0.981815 | #498 |
-| edits | 6 `delete_word` read-back failures on two copies of one vertical-writing fixture | #824 |
+| edits | 6 `delete_word` read-back failures on two copies of one document: a hyphen at a line end reads back as U+0002. The edit is right (diagnosed 2026-12-27) | #824 |
 | redaction | 9 documents leave the redacted word in an `/XFA` packet | #822 |
-| redaction | 1 hang: an outline whose entries name each other as `/Next` | #823 |
-| redaction | 43 private documents change outside the marked area | #825 |
+| redaction | 1 hang: an outline whose entries name each other as `/Next`. The leak checker has the same loop | #823 |
+| redaction | 43 private documents "change outside the marked area": the leak checker maps rotated pages wrongly. The redaction is right (diagnosed 2026-12-27) | #825 |
 | pages | 9 "REFUSED, other" on the public corpus | #445 |
 | all batteries | the `*.pdf` walk skips the 179 upper-case `*.PDF` files of the private corpus (the edit harness sees them) | #825 |
 
@@ -234,6 +234,7 @@ other name) for the primary argument.
 | Platform | Where | Build under test | Version read-back |
 |---|---|---|---|
 | Windows | GPD-DAVE | `gh run download <run> -n MegaPDF-store-packages` → `python3 tools/check-native-arch.py x64/arm64 <msix>`, identity and resource-map checks (`tools/Store-Submission.md` § Verify) → `tools/windows-qa/qa-safety.ps1`: `Start-QaUserDataWatch`, then `Install-QaTestPackage <x64 msix>` (never a bare `Remove-AppxPackage`: it would take a Store install's data with it, #717) | About; `Get-AppxPackage ElectricRV.MegaPDF` |
+| Windows ARM64 | dave-1, the only real ARM64 machine we have (tell IT first) | the `win-arm64` build from the same CI run, **run unpackaged from a scratch folder**: open, fill, tick, sign, Save, read the result back outside MegaPDF. It has a Store install that is in daily use: never install, remove or replace a package there. 2.5.1 went out without this row being run | About |
 | Mac | Mac mini | `tools/build-macos-app.sh osx-arm64 ~/app-macos`, `--self-test`, then the real app (`tools/mac-mini.md` § Recipes) | `Contents/Info.plist` CFBundleShortVersionString |
 | iOS | Mac mini | `xcodebuild test` then a simulator run of the app; Files → share sheet → MegaPDF | built `Info.plist` |
 | Android | the Pixel 4 XL over adb (2.4.0) or an emulator (Pixel 6 / API 33) | the release commit's debug APK (`megapdf-debug-apk` of `android-ci.yml`; the signed build exists only once tagged, so the manifest is checked again below); Files → Open with | `aapt dump badging` |

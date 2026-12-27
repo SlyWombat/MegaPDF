@@ -398,9 +398,10 @@ This is not Pat's story. §1.4 scopes MegaPDF to four things Pat does by hand on
 document; F8 is read-only infrastructure for someone who already has the document and wants
 its content somewhere else, the same relationship `tools/stress` has to the corpus. It does
 not reopen §1.4's non-goals: **no OCR** (a scanned page still has no text layer, and F8 says
-so — one `PAGE_IMAGE` block, never a guess); **no untagged-table extraction in v1** (an
-untagged table reads row by row, which is what every other extractor does, until the
-tagged-tree path of a later phase hands over real cells for free); **no image-file output**
+so — one `PAGE_IMAGE` block, never a guess); **no untagged-table extraction in v1** (the
+cells come out as text but not as a table: with up to three column gaps the columns are read
+one after the other, and only a page with more gaps than that falls back to row-by-row order;
+a tagged table does give real rows; #882 adds a layout format that keeps rows together); **no image-file output**
 (a figure's bounds and object index are enough to render it through the existing image
 contract, but writing files is deferred). MegaPDF still does not create, assemble, merge or
 split PDFs (§1.4) — F8 only reads one that is already open.
@@ -446,6 +447,28 @@ follow in the issues #142 tracks, with no change to this section.
    matters for text a form XObject draws). A later phase adds the tagged-PDF path with a
    trust rule, and a page falls back to heuristics whenever the tree cannot be trusted; the
    two are never merged on one page.
+
+#### Planned for 2.6 (decided 2026-12-27, **not built yet**)
+
+What the export will promise once these issues close. Move each line into the behaviour above, and
+delete it here, in the PR that ships it. Design and measurements are on the issues; the order is in
+[`docs/release-plans/2.6-implementation-guide.md`](docs/release-plans/2.6-implementation-guide.md).
+
+- **A list marker stays with its text** across a tab gap of up to 6 em (#836).
+- **A lettered or roman item is written as it stands**, `iii) text`, as a paragraph. Markdown has no
+  lettered lists, and an added `1.` is not in the document (#841).
+- **Style markers never touch white space on the inside**, so bold and italic always render (#842).
+- **A page number is recognised by counting up by one over three or more pages**, wherever it sits on
+  the page, tagged or not. A sentence that runs over the page end is joined in Markdown, unless page
+  markers were asked for (#837).
+- **A word split at a line end is joined when its second half starts with any lower-case Latin
+  letter**, not only `a`–`z` (#756, #728).
+- **A column of three or more lone `)` is furniture**, and a bold line under an underscore rule is a
+  name, not a heading (#843).
+- **`Black` and `Heavy` faces count as bold**, whatever weight the file declares (#878).
+- **`megapdf-cli extract --format layout`** keeps the words of one baseline on one line, with the
+  column gaps. Multi-column text comes out interleaved in this mode, so it is never the default
+  (#882).
 
 #### Acceptance criteria (this phase)
 

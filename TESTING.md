@@ -3131,6 +3131,43 @@ All five batteries ran on kdocker3 over the five corpora: structure, Markdown, p
 - Private redaction took 1,482 s → 1,789 s, because it redacted 409 more documents.
 - The two large JPEG 2000 documents took 14.0 and 15.3 s → 16.6 and 18.7 s, one run each.
 
+## 2.6 planning measurements, 2026-12-26/27
+
+Prototypes, measured to settle the 2.6 designs. **None of this code is in the product.** kdocker3, all
+five corpora, `main` at `6ada7609`, release build. Files over 40 MB were left out (7, all public), and
+upper-case `.PDF` files were included, so the figures are close to, but not the same as, a release
+battery's.
+
+**Export rules, one at a time.** F1 and τ of every rule are at the baseline unless the table says so.
+
+| rule | private (4,258) | public (1,474) | ca (134) | un (90) | vendor (26) |
+|---|---|---|---|---|---|
+| baseline F1 | 0.999005 | 0.977104 | 0.999938 | 0.999817 | 0.998082 |
+| #836 marker keeps its text: documents with new list items | 141 | 11 | 3 | 4 | 3 |
+| … documents whose heading count changed | 23 | 1 | 0 | 0 | 2 |
+| #837 page numbers: documents where the band missed one | 7 | 0 | 0 | 6 | 0 |
+| … pages whose τ moved more than 0.02, up / down | 0 / 0 | 0 / 0 | 0 / 0 | **118 / 1** | 0 / 0 |
+| #843 bracket columns: documents | 10 | 6 | 0 | 1 | 0 |
+| #878 heavy names: documents whose heading count changed | 8 | 0 | 0 | 0 | 0 |
+| #756 accented joins: documents that lose a token | 2 | 0 | 0 | 2 | 1 |
+| #842 bold and italic edges: documents whose Markdown changes | 1,199 | 333 | 92 | 65 | 20 |
+
+All rules together: F1 private 0.999004, vendor 0.998073, the others at the baseline. 0 crashes, 0
+hangs.
+
+**Redaction** (`leakcheck battery`, seed 1, 8 pages, 4,337 private files): 2,982 redacted, 1,281
+refused, 74 did not open. 43 reported a change outside the mark; with the checker's rotation fixed,
+0 of those 43 do. 2 leaks, one document and its copy, both #822. Refusals by reason (a document can have
+several): picture 530, layout guard 445, shared form 112, PDFium 101, font 21.
+
+**Edits** (`--phases edits`, private): 4,481 word deletions done, 6 of them read-back failures; 0 on that
+document with #824's one-line fix.
+
+**Text loading** (#881, ARM64, two public documents, 1.6 million characters, best of 3): 0.233 s with
+33 patches, 0.381 s with 34, 0.360 s on 8195.
+
+**Not run:** Windows and Mac builds of any of this, and the edit harness on the other four corpora.
+
 ## Reporting
 
 For each issue: what you clicked, what you expected, what happened, and the PDF
