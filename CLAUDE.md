@@ -26,6 +26,10 @@ that branch's newest commit. Only those branches get security fixes. A `bblancho
 tag such as `chromium/7934` looks like one but is a weekly snapshot of upstream main and never
 gets any; we sat on one from July to December 2026 without noticing.
 
+- **Exception (Dave, 2026-12-27, #884):** a branch we are already on may be ahead of Stable while
+  its Chrome milestone is in `beta` or `stable_cut`. Google can move Stable back, as it did from
+  M160 to M159 in December 2026. This does not allow moving to a beta branch on purpose, and we
+  still build from the branch's newest commit.
 - **When to check:** at the start of any work in `core/` or `tools/pdfium/`, and at every release.
   `tools/release-readiness.sh` section 9c does the check.
 - **When to update:** if the check flags us, file the update as its own issue and put it in the

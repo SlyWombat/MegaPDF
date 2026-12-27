@@ -35,7 +35,8 @@ OS=$2
 CPU=$3
 ENVIRONMENT=${4:-}
 # The pin (#875): the PDFium branch of a Chrome milestone Google serves on Stable or
-# Extended Stable, the only branches that get security merges. CLAUDE.md's standing rule
+# Extended Stable, the only branches that get security merges (or, for a branch we are
+# already on, one in beta or stable_cut: #884). CLAUDE.md's standing rule
 # and tools/release-readiness.sh section 9c keep it there. A pdfium-binaries tag name
 # (chromium/7934 was one) is a weekly snapshot of upstream main, never a milestone branch.
 PIN_BRANCH=chromium/8195

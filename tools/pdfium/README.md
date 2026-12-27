@@ -361,6 +361,8 @@ i. **On merge**, an agent fills in the row: `Status: merged`, the upstream commi
 
 The pin is the PDFium branch of a Chrome milestone Google still serves on Stable or Extended
 Stable (the standing rule in `CLAUDE.md`, #875): only those branches get security merges.
+The one exception (#884): a branch we are already on may stay while its milestone is in `beta` or
+`stable_cut`; never move to a beta branch on purpose.
 `tools/release-readiness.sh` section 9c says when it has to move. Find the branch in
 chromiumdash's `fetch_milestones` (`pdfium_branch` of each milestone), never in
 `bblanchon/pdfium-binaries`' tag list: those tags (`chromium/7934` was one, our pin until
