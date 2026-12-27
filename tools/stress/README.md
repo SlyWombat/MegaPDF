@@ -97,6 +97,10 @@ on this one; see the script's own header comment). The log keys each document by
 its path; the summary is counts and timings only, plus, for the cross-document import, the
 other document's own page count (a number, never its path).
 
+Every call has 300 s (`TIMEOUT`); a qpdf call on a large file has 3 s per MB when that is more
+(`QPDF_SEC_PER_MB`, #868). A timeout fails the run, except on the first check of the input, which is
+counted on its own and never taken for damage.
+
 ## The shared engine core
 
 Since #38 the desktop engine forwards contracts to `core/` (ADR-003), so a run
