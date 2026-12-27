@@ -120,7 +120,8 @@
 # Do not commit, upload or paste <out-dir>.
 #
 # --jobs N runs N documents at once (default 1). TIMEOUT (seconds per operation, default 300)
-# bounds a hang. qpdf and pdfinfo (poppler-utils) must be on PATH.
+# bounds a hang; a qpdf call on a large file gets 3 s per MB instead when that is more
+# (QPDF_SEC_PER_MB, #868). qpdf and pdfinfo (poppler-utils) must be on PATH.
 set -uo pipefail
 
 # #609: corpus_coverage.sh, run at the end, says what this battery's document count is
@@ -153,6 +154,11 @@ else TIMEOUT_CMD=""; echo "warning: no 'timeout' on PATH — hangs will not be b
 
 export CLI OUT TIMEOUT_CMD
 export TIMEOUT=${TIMEOUT:-300}
+# #868: qpdf reads every stream it checks, so its time grows with the file, and a 287 MB scan
+# ran past 300 s on a busy machine with nothing wrong. This is about five times what an idle
+# machine needs. A call that still runs out fails the run: there is no second try, which would
+# only hide a real hang.
+export QPDF_SEC_PER_MB=${QPDF_SEC_PER_MB:-3}
 
 # #442: the same run_with_timeout shape structure-battery.sh and markdown-battery.sh use for
 # every external call. Before this, only the megapdf-cli invocation below was bounded; the
@@ -169,6 +175,16 @@ run_with_timeout() {
     "$@"
 }
 export -f run_with_timeout
+
+# The seconds a qpdf call on <file> may take: TIMEOUT, or QPDF_SEC_PER_MB for every started MB
+# (1,000,000 bytes) when that is more. `wc -c`, because stat's options differ on macOS.
+qpdf_limit() {   # <file>
+    local bytes scaled
+    bytes=$(wc -c 2>/dev/null <"$1" | tr -d '[:space:]')
+    scaled=$(( (${bytes:-0} + 999999) / 1000000 * QPDF_SEC_PER_MB ))
+    if [ "$scaled" -gt "$TIMEOUT" ]; then echo "$scaled"; else echo "$TIMEOUT"; fi
+}
+export -f qpdf_limit
 
 mkdir -p "$OUT/scratch" "$OUT/lines"
 LOG="$OUT/battery-pages.log"
@@ -212,7 +228,9 @@ one_op() {   # <pdf> <id> <op> <expected-pages> <input-check: clean|damaged> <cl
            return ;;
         *) echo "crashed:$rc"; rm -f "$out"; return ;;
     esac
-    run_with_timeout "$TIMEOUT" qpdf --requires-password "$out" >/dev/null 2>&1
+    local limit
+    limit=$(qpdf_limit "$out")
+    run_with_timeout "$limit" qpdf --requires-password "$out" >/dev/null 2>&1
     local rp_rc=$?
     if [ "$rp_rc" -eq 124 ]; then echo qpdf-timeout; rm -f "$out"; return; fi
     if [ "$rp_rc" -eq 0 ]; then
@@ -221,7 +239,7 @@ one_op() {   # <pdf> <id> <op> <expected-pages> <input-check: clean|damaged> <cl
         echo ok-unchecked; rm -f "$out"; return
     fi
     local pages
-    pages=$(run_with_timeout "$TIMEOUT" qpdf --show-npages "$out" 2>/dev/null)
+    pages=$(run_with_timeout "$limit" qpdf --show-npages "$out" 2>/dev/null)
     if [ $? -eq 124 ]; then echo qpdf-timeout; rm -f "$out"; return; fi
     # #445 point 2: an empty $expected means the input's own page count could not be
     # established (run_one's rotate probe below, or importpair's own other-document probe)
@@ -230,7 +248,7 @@ one_op() {   # <pdf> <id> <op> <expected-pages> <input-check: clean|damaged> <cl
     if [ -n "$expected" ] && [ "$pages" != "$expected" ]; then
         echo "count-mismatch:${pages:-?}/$expected"; rm -f "$out"; return
     fi
-    run_with_timeout "$TIMEOUT" qpdf --check "$out" >/dev/null 2>&1
+    run_with_timeout "$limit" qpdf --check "$out" >/dev/null 2>&1
     local q=$?
     rm -f "$out"
     case $q in
@@ -278,13 +296,18 @@ run_one() {   # <pdf> <paired-pdf>
     id=$(printf '%s' "$pdf" | sha256sum | cut -c1-12)
 
     # #445: the input's own qpdf --check result, carried into every one_op call below (see
-    # this script's header comment). Bounded like every other qpdf call (#442); a timeout
-    # cannot prove the input clean, so it counts as damaged, same as an outright failure.
-    run_with_timeout "$TIMEOUT" qpdf --check "$pdf" >/dev/null 2>&1
-    local check_rc=$? input_check=damaged
+    # this script's header comment). Bounded like every other qpdf call (#442). A
+    # timeout says nothing about the file, so it is not "damaged" (#868): it is counted on its
+    # own, and the document is gated as a sound one. Calling it damaged switched its gates off.
+    local limit
+    limit=$(qpdf_limit "$pdf")
+    run_with_timeout "$limit" qpdf --check "$pdf" >/dev/null 2>&1
+    local check_rc=$? input_check=damaged input_seen
     case "$check_rc" in
-        0|3) input_check=clean ;;
+        0|3|124) input_check=clean ;;
     esac
+    input_seen=$input_check
+    if [ "$check_rc" -eq 124 ]; then input_seen=input-check-timeout; fi
 
     local n
     # #442: bounded like every other external call in this script now -- a qpdf hang counting
@@ -293,7 +316,7 @@ run_one() {   # <pdf> <paired-pdf>
     # malformed, corpus document. A timeout here leaves $n empty, which the existing
     # "could not count the pages" branch below already handles the same as a password or an
     # unreadable file.
-    n=$(run_with_timeout "$TIMEOUT" qpdf --show-npages "$pdf" 2>/dev/null)
+    n=$(run_with_timeout "$limit" qpdf --show-npages "$pdf" 2>/dev/null)
     if ! [ "${n:-0}" -ge 1 ] 2>/dev/null; then
         # qpdf could not count the pages (a password, or a file it cannot read): let the
         # engine say what it is, through the rotate run alone. #445 point 2: no expected page
@@ -303,7 +326,7 @@ run_one() {   # <pdf> <paired-pdf>
         r=$(one_op "$pdf" "$id" rotate "" "$input_check" --rotate 1-:1)
         case "$r" in
             protected|unsupported-security|open-failed|hung|crashed:*) echo "$id $r" >"$OUT/lines/$id"; return ;;
-            *) echo "$id rotate=$r delete=skipped move=skipped extract=skipped blank=skipped importself=skipped importpair=skipped (pages unknown, input=$input_check)" >"$OUT/lines/$id"; return ;;
+            *) echo "$id rotate=$r delete=skipped move=skipped extract=skipped blank=skipped importself=skipped importpair=skipped (pages unknown, input=$input_seen)" >"$OUT/lines/$id"; return ;;
         esac
     fi
     local rotate delete move extract
@@ -337,18 +360,19 @@ run_one() {   # <pdf> <paired-pdf>
     local importself
     importself=$(one_op "$pdf" "$id" importself $((n * 2)) "$input_check" --import "${pdf}@$((n + 1))")
 
-    local pair_check=damaged
-    run_with_timeout "$TIMEOUT" qpdf --check "$paired" >/dev/null 2>&1
-    case $? in 0|3) pair_check=clean ;; esac
+    local pair_check=damaged pair_limit
+    pair_limit=$(qpdf_limit "$paired")
+    run_with_timeout "$pair_limit" qpdf --check "$paired" >/dev/null 2>&1
+    case $? in 0|3|124) pair_check=clean ;; esac   # 124: as for the document itself (#868)
     local combined_check=clean
     if [ "$input_check" = damaged ] || [ "$pair_check" = damaged ]; then combined_check=damaged; fi
     local pm pair_expected=""
-    pm=$(run_with_timeout "$TIMEOUT" qpdf --show-npages "$paired" 2>/dev/null)
+    pm=$(run_with_timeout "$pair_limit" qpdf --show-npages "$paired" 2>/dev/null)
     if [ "${pm:-0}" -ge 1 ] 2>/dev/null; then pair_expected=$((n + pm)); fi
     local importpair
     importpair=$(one_op "$pdf" "$id" importpair "$pair_expected" "$combined_check" --import "${paired}@$((n + 1))")
 
-    echo "$id pages=$n input=$input_check rotate=$rotate delete=$delete move=$move extract=$extract blank=$blank importself=$importself pairpages=${pm:--} importpair=$importpair" >"$OUT/lines/$id"
+    echo "$id pages=$n input=$input_seen rotate=$rotate delete=$delete move=$move extract=$extract blank=$blank importself=$importself pairpages=${pm:--} importpair=$importpair" >"$OUT/lines/$id"
 }
 export -f one_op run_one page_size_pts
 
@@ -379,6 +403,7 @@ seen=$(grep -c "" "$LOG")
     echo "unsupported security:  $(count ' unsupported-security$')"
     echo "did not open:          $(count ' open-failed$')"
     echo "input already damaged: $(count 'input=damaged') (failed its own qpdf --check before megapdf-cli touched it; #445 -- gates below only fire for a document that was clean going in)"
+    echo "input check timed out: $(count 'input=input-check-timeout') (#868 -- not gated, and not taken for damage: the document is gated as a sound one)"
     echo "import-pair, other document's page count unknown (comparison skipped): $(count ' pairpages=-( |$)')"
     echo "seconds:               $elapsed"
     for op in rotate delete move extract blank importself importpair; do
@@ -408,7 +433,7 @@ seen=$(grep -c "" "$LOG")
         echo "  COUNT MISMATCH:      $(count "$op=count-mismatch")"
         echo "  QPDF FAILED:         $(count "$op=qpdf-failed")"
         echo "  qpdf, carried damage: $(count "$op=qpdf-carried-damage") (#445 point 3 -- not gated: the input already failed qpdf --check)"
-        echo "  QPDF TIMEOUT:        $(count "$op=qpdf-timeout") (#442 -- qpdf itself did not finish within ${TIMEOUT}s)"
+        echo "  QPDF TIMEOUT:        $(count "$op=qpdf-timeout") (#442 -- qpdf itself did not finish within ${TIMEOUT} s, or ${QPDF_SEC_PER_MB} s per MB for a larger file)"
         echo "  CRASHED:             $(count "$op=crashed")"
         echo "  HUNG:                $(count "$op=hung")"
     done
