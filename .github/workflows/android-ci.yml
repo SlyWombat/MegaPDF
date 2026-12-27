@@ -35,6 +35,9 @@ jobs:
       - name: Install Android NDK (retry on corrupted download)
         run: bash "$GITHUB_WORKSPACE/.github/scripts/install-ndk.sh"
 
+      - name: Install Android CMake (retry on a broken download, #865)
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-android-cmake.sh"
+
       - name: Build and test
         run: ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest :engine:testDebugUnitTest
 
@@ -78,6 +81,9 @@ jobs:
       # gradlew invocation also compiles :engine's native code.
       - name: Install Android NDK (retry on corrupted download)
         run: bash "$GITHUB_WORKSPACE/.github/scripts/install-ndk.sh"
+
+      - name: Install Android CMake (retry on a broken download, #865)
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-android-cmake.sh"
 
       - name: Run instrumented engine and app tests
         uses: reactivecircus/android-emulator-runner@v2

@@ -73,8 +73,16 @@ START=$(date +%s)
 step "installing the snap, and the shared content snaps the gnome extension names"
 # Named rather than left to snapd's default-provider handling, so a failure to fetch
 # them is reported here as that and not later as a library the app cannot find.
-sudo snap install gnome-46-2404 >/dev/null
-sudo snap install gtk-common-themes >/dev/null
+# Through the retry script (#865) when CI runs this; by hand, a plain install.
+RETRY="${GITHUB_WORKSPACE:-}/.github/scripts/snap-install-retry.sh"
+if [ -n "${GITHUB_WORKSPACE:-}" ] && [ -f "$RETRY" ]; then
+    bash "$RETRY" gnome-46-2404 >/dev/null
+    bash "$RETRY" gtk-common-themes >/dev/null
+else
+    sudo snap install gnome-46-2404 >/dev/null
+    sudo snap install gtk-common-themes >/dev/null
+fi
+# Our own snap: never retried. A failure here is real.
 sudo snap install --dangerous "$SNAP_FILE"
 snap list megapdf gnome-46-2404 gtk-common-themes
 echo

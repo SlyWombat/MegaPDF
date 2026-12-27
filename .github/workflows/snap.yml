@@ -86,9 +86,15 @@ jobs:
       - name: Build the app tree
         run: tools/build-linux-app.sh ${{ matrix.rid }} "$RUNNER_TEMP/linux"
 
+      # Through a retry (#865): the hosted runner sometimes cannot reach the Snap Store.
+      # The base and the gnome extension's SDK are installed here too, before snapcraft
+      # would fetch them itself without a retry. Keep them in step with
+      # tools/linux/snap/snapcraft.yaml.in (base: core24, extensions: [gnome]).
       - name: Snapcraft
         run: |
-          sudo snap install snapcraft --classic
+          bash "$GITHUB_WORKSPACE/.github/scripts/snap-install-retry.sh" snapcraft --classic
+          bash "$GITHUB_WORKSPACE/.github/scripts/snap-install-retry.sh" core24
+          bash "$GITHUB_WORKSPACE/.github/scripts/snap-install-retry.sh" gnome-46-2404-sdk
           snapcraft --version
 
       # Built as root (the gnome extension installs its SDK through snapd), and then handed
@@ -103,7 +109,7 @@ jobs:
       - name: What snapcraft's linter makes of it
         continue-on-error: true
         run: |
-          sudo snap install review-tools
+          bash "$GITHUB_WORKSPACE/.github/scripts/snap-install-retry.sh" review-tools
           /snap/bin/review-tools.snap-review "$RUNNER_TEMP"/snap/megapdf_*_${{ matrix.arch }}.snap || true
 
       # dbus-user-session puts the session bus under the user's systemd manager, which is
@@ -190,7 +196,7 @@ jobs:
 
       - name: Set up snapcraft
         run: |
-          sudo snap install snapcraft --classic
+          bash "$GITHUB_WORKSPACE/.github/scripts/snap-install-retry.sh" snapcraft --classic
           snapcraft --version
 
       - name: Promote to stable
