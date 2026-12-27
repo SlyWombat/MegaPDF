@@ -42,7 +42,7 @@ the Mac mini CI runner (switched on, picking up jobs), and whether PDFium is on 
 Chrome-supported milestone branch at its newest commit (the standing rule in `CLAUDE.md`, #875).
 The rule has an exception for a branch we are already on whose milestone is in `beta` or
 `stable_cut`; until #884 teaches it to the script, that case still prints `ATTENTION`.
-`--machines` adds the leftovers check on the Mac mini, kdocker2, kdocker3 and GPD-DAVE (§4's
+`--machines` adds the leftovers check on the Mac mini, kdocker2, kdocker3 and davebook-5 (§4's
 "machines left as found"); `--stores` adds §4's read-backs. `.github/workflows/readiness.yml`
 runs the plain check weekly and keeps one "Release readiness" issue in step with it. The aim
 is that §1 starts from a repo with nothing on that list. After the version bump two lines
@@ -209,7 +209,7 @@ switch to **fr-CA** and read the chrome; close dirty and get the prompt, per tab
 On Windows four parts of this *are* automated. They now run in CI too — the
 `windows-ui-selftest` job on `windows-latest`, non-blocking until it has held green for a
 few weeks (#462) — so what is below is the by-hand gate for a release, and the belt to that
-job's braces. From a built tree on GPD-DAVE,
+job's braces. From a built tree on davebook-5 (`C:\megapdf-qa\MegaPDF`),
 `MegaPDF.exe --screenshot <out.png> --screenshot-state reading <fixture.pdf>` drives
 reading mode in a real window — Ctrl+H's command, the Escape ladder, the tab order,
 the floating bar's screen-reader rule, the page colours and the shared settings
@@ -235,7 +235,7 @@ other name) for the primary argument.
 
 | Platform | Where | Build under test | Version read-back |
 |---|---|---|---|
-| Windows | GPD-DAVE | `gh run download <run> -n MegaPDF-store-packages` → `python3 tools/check-native-arch.py x64/arm64 <msix>`, identity and resource-map checks (`tools/Store-Submission.md` § Verify) → `tools/windows-qa/qa-safety.ps1`: `Start-QaUserDataWatch`, then `Install-QaTestPackage <x64 msix>` (never a bare `Remove-AppxPackage`: it would take a Store install's data with it, #717) | About; `Get-AppxPackage ElectricRV.MegaPDF` |
+| Windows | davebook-5 (its Store install is replaced by the package under test in §2.6's WACK run, which leaves it installed: click through that one; `Install-QaTestPackage` refuses a Store install) | `gh run download <run> -n MegaPDF-store-packages` → `python3 tools/check-native-arch.py x64/arm64 <msix>`, identity and resource-map checks (`tools/Store-Submission.md` § Verify) → `tools/windows-qa/qa-safety.ps1`: `Start-QaUserDataWatch`, then `Install-QaTestPackage <x64 msix>` (never a bare `Remove-AppxPackage`: it would take a Store install's data with it, #717) | About; `Get-AppxPackage ElectricRV.MegaPDF` |
 | Windows ARM64 | dave-1, the only real ARM64 machine we have (tell IT first) | the `win-arm64` build from the same CI run, **run unpackaged from a scratch folder**: open, fill, tick, sign, Save, read the result back outside MegaPDF. It has a Store install that is in daily use: never install, remove or replace a package there. 2.5.1 went out without this row being run | About |
 | Mac | Mac mini | `tools/build-macos-app.sh osx-arm64 ~/app-macos`, `--self-test`, then the real app (`tools/mac-mini.md` § Recipes) | `Contents/Info.plist` CFBundleShortVersionString |
 | iOS | Mac mini | `xcodebuild test` then a simulator run of the app; Files → share sheet → MegaPDF | built `Info.plist` |
@@ -272,14 +272,17 @@ commit and what was clicked — or the issue number of the show-stopper and the 
 
 Re-shoot **every platform** in en, fr-CA and fr-FR whenever the chrome changed (2.1.1:
 the tab strip and the phones' menus), and any single slot whose pose changed. The Windows
-set needs the Store-mode package installed on GPD-DAVE at the version being shot; the Mac
+set needs the Store-mode package installed at the version being shot, and **the rig has no
+machine today** (#853): davebook-5's 1620×1080 panel cannot hold its 2500×1550 window. 2.6
+reuses the Windows set; the first release that changes a screen in the listing needs a machine
+decided first. The Mac
 set needs the Mac mini's display; iOS is shot on the Mac mini too (the CI run's
 artifact was unlistable at 2.1.1, #406); Android from `android-screenshots.yml` or the
 emulator.
 
 ```
 python3 tools/screenshots-windows/gen_store_docs.py <repo>\artifacts\store\screenshots\<lang> --lang <lang>
-.\Shoot-Set.ps1 -Version x.y.z.0 -Lang fr-CA -Dir fr-CA          # GPD-DAVE, one language at a time
+.\Shoot-Set.ps1 -Version x.y.z.0 -Lang fr-CA -Dir fr-CA          # no machine today (#853); one language at a time
 tools/ios-screenshots.sh <lang> <out>                             # Mac mini
 tools/macos-store-captures.sh <lang> <out>                        # Mac mini
 python3 tools/capture-gate/gate.py --store microsoft artifacts/store/screenshots
@@ -297,7 +300,7 @@ so any name works, but every command on the issue must use the one that exists.
 **Every image is read by eye.** The gate compares images with each other, so it cannot
 see a constant: a keyboard tip, a resize grabber, a real clock, a debug cog, a file
 picker. **No public capture may show a file picker, Explorer, the Finder or a recent
-list with personal files** (Dave, 2026-09-26; on GPD-DAVE the Open dialog starts in
+list with personal files** (Dave, 2026-09-26; on Dave's machines the Open dialog starts in
 OneDrive). Test evidence may; a Store set may not.
 
 ### 2.5 Copy
@@ -340,11 +343,27 @@ the never-a-local-rebuild rule above — fixed by the `-Msix` default.) Move the
 report aside first: `appcert` refuses to overwrite one and exits `-1` *after* the elevated
 round-trip.
 
+**It runs on davebook-5** (Dave, 2026-12-27, #853), from the clone in `C:\megapdf-qa\MegaPDF`.
+That laptop has the Store install, and Dave has said it may be replaced there, and only there:
+the run backs up its data, checks the copy, removes the Store install, runs WACK, installs the
+package under test, and copies the data back. dave-1 never gets a test package.
+
 ```
-# GPD-DAVE: tools/windows-qa/wack-prep.ps1 [-Msix <path>], then
-Register-ScheduledTask -TaskName 'MegaPDF WACK' … -LogonType Interactive -RunLevel Limited   # action: tools/windows-qa/wack-launch.ps1
+# davebook-5, once per machine: the signing certificate (subject = the manifest's Publisher)
+tools/windows-qa/wack-cert.ps1
+# every release
+tools/windows-qa/wack-prep.ps1 [-Msix <path>]                      # signs wack-test.msix, exports wack-test.cer
+tools/windows-qa/wack-register.ps1 -ReplaceStoreInstall -LeaveInstalled
 Start-ScheduledTask -TaskName 'MegaPDF WACK'      # only when Dave is at the console to click Yes
 ```
+
+`wack-run.ps1` refuses, before it changes anything, if MegaPDF is running, if the copy of the
+data is not whole, or if `-ReplaceStoreInstall` comes without `-LeaveInstalled`. Without the
+switches a Store install stops the run exactly as before (#717). **Afterwards:** the run reports
+differences in the data, which are expected here. Open MegaPDF once, check that the saved
+signatures and recent files are there, and only then delete the `backup-<timestamp>` folder it
+names. The left-installed package is our test-signed copy, so the Store may not update it: once
+the release is live, replace it with the Store version, with the same back-up and restore.
 
 **Dave has to be at the console** to click Yes on the UAC prompt, so tell him the time you
 will start the task and wait for his word; the run takes about three minutes (2.4.0: 19:52 to
@@ -579,10 +598,12 @@ Then the close-out, all of it:
 - the checklist issue's last comment says what went live where, with ids and hashes;
 - the checklist issue is closed; the milestone is left exactly as it is — opening or closing one is Dave's call;
 - a handoff memory (what shipped, what was deferred, what bit);
-- **machines left as found**: the WACK task deleted, no test package left on GPD-DAVE, the
+- **machines left as found**: the WACK task deleted; on davebook-5 the package under test is
+  left installed on purpose (§2.6) until the Store version replaces it, and nothing else; the
   Mac mini's and kdocker2's `~/megapdf-work/<task>/` gone, every agent worktree and branch
   pruned (`git worktree prune`; `git cherry origin/main <branch>` before deleting one),
-  `D:\megapdf-qa\` emptied of this release's scratch — and **no window or dialog left open**:
+  davebook-5's `C:\megapdf-qa\` back to its standing workspace (`--machines` lists anything
+  else) — and **no window or dialog left open**:
   after any capture or QA rig, look at the screen and the window list
   (`Get-Process | ? MainWindowTitle`), not only for MegaPDF processes.
 
@@ -596,7 +617,7 @@ Terse, with the date each one bit.
 - **ITMS-90788** (2026-09-26). A `CFBundleDocumentTypes` entry without `LSHandlerRank` is a warning on upload; `Alternate` is in `ios/project.yml` now. It cost a second build (33 for 32).
 - **`Add-AppxPackage` on the same version is a no-op** (2026-09-17, #146). It reports success and leaves the old build installed; `-ForceUpdateFromAnyVersion` does not help. Remove first, through `Install-QaTestPackage` (`tools/windows-qa/qa-safety.ps1`), which removes only a test build it installed and stops at a Store install (#717).
 - **`Shoot-Set.ps1` refuses unless the installed package is its `-Version`** (2026-09-20). Right, but it means the Store set cannot be shot until the release package is installed, which is after §2.3.
-- **The picker over OneDrive** (2026-09-26). On GPD-DAVE the Open dialog opens on Dave's OneDrive. Fine in test evidence, never in a public capture; drive the picker off-frame or at the demo folder, and read every image.
+- **The picker over OneDrive** (2026-09-26). On Dave's machines the Open dialog opens on his OneDrive. Fine in test evidence, never in a public capture; drive the picker off-frame or at the demo folder, and read every image.
 - **PowerShell heredocs truncate** (2026-09-26). A long script fed to `powershell.exe -Command -` lost its tail and ran half. Write a `.ps1` under `D:\megapdf-qa\` and dot-source it from a short heredoc (`-File` is blocked by the secrets hook).
 - **Agents on one host need unique directories** (2026-09-26). Two agents briefed with the same clone on kdocker2: one's clean-up deleted the other's tree mid-job. `~/megapdf-<issue>-<role>`, and "never touch a sibling" in every brief.
 - **The secrets hook, and why the wrappers exist** (2026-09-19, 2026-09-26). It denies any command naming a credentials file, its folder or a token word, even an existence check. `tools/msstore.sh`, `tools/asc-publish.sh`, `tools/play.sh` keep those off the command line. Don't work around it; use them.

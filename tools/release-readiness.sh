@@ -7,8 +7,8 @@
 # attention. Reads the tree it is run from (and says which); touches nothing except
 # `git fetch` (refs only). No secrets are read or printed.
 #
-#   --machines  leftovers on mac-mini, kdocker2, kdocker3 (over ssh) and on this Windows
-#               host (via powershell.exe). Off by default: needs ssh.
+#   --machines  leftovers on mac-mini, kdocker2, kdocker3 and davebook-5 (all over ssh).
+#               Off by default: needs ssh.
 #   --stores    the RELEASING.md section 4 read-backs: live version at Apple, Google,
 #               Microsoft, the APT repository and the Snap Store.
 #
@@ -435,17 +435,16 @@ if [ $MACHINES = 1 ]; then
   remote mac-mini "runner service" 'o=$(launchctl print gui/$(id -u)/ca.electricrv.megapdf.actions-runner 2>&1) || { echo "LaunchAgent not loaded"; exit 0; }; printf "%s\n" "$o" | grep -E "^[[:space:]]state = " | grep -v "state = running"; true'
   remote kdocker2 "~/megapdf-* ~/mp-* /data/megapdf-work/*" 'for f in "$HOME"/megapdf-* "$HOME"/mp-* /data/megapdf-work/*; do [ -e "$f" ] && echo "$f"; done; true'
   remote kdocker3 "~/megapdf-* ~/mp-*" 'for f in "$HOME"/megapdf-* "$HOME"/mp-*; do [ -e "$f" ] && echo "$f"; done; true'
-  if command -v powershell.exe >/dev/null; then
-    o=$(powershell.exe -NoProfile -Command 'Get-ChildItem D:\megapdf-qa -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }' 2>&1 | tr -d '\r')
-    if [ -n "$o" ]; then attn "GPD-DAVE D:\\megapdf-qa: $(printf '%s' "$o" | tr '\n' ' ')"; else ok "GPD-DAVE D:\\megapdf-qa: empty"; fi
-    o=$(powershell.exe -NoProfile -Command 'Get-ChildItem C:\temp -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "*megapdf*" -or $_.Name -like "wack*" } | ForEach-Object { $_.Name }' 2>&1 | tr -d '\r')
-    if [ -n "$o" ]; then attn "GPD-DAVE C:\\temp: $(printf '%s' "$o" | tr '\n' ' ')"; else ok "GPD-DAVE C:\\temp: no megapdf/wack scratch"; fi
-    o=$(powershell.exe -NoProfile -Command 'Get-AppxPackage ElectricRV.MegaPDF -ErrorAction SilentlyContinue | ForEach-Object { $_.Name + " " + $_.Version }' 2>&1 | tr -d '\r')
-    if [ -n "$o" ]; then attn "GPD-DAVE package installed: $o (remove a test build; a Store install is Dave's)"; else ok "GPD-DAVE: no ElectricRV.MegaPDF package installed"; fi
-    o=$(powershell.exe -NoProfile -Command 'Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like "MegaPDF*" } | ForEach-Object { $_.TaskName }' 2>&1 | tr -d '\r')
-    if [ -n "$o" ]; then attn "GPD-DAVE scheduled task(s): $(printf '%s' "$o" | tr '\n' ' ')"; else ok "GPD-DAVE: no MegaPDF scheduled task"; fi
+  # davebook-5 (#853): the PowerShell goes over as a file, never an inline string, and runs in
+  # Windows PowerShell 5.1 by full path (it is not on PATH over ssh). Unreachable is ATTENTION.
+  wps=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+  tmp=".readiness-$$.ps1"
+  if o=$(sed 's/$/\r/' "$ROOT/tools/windows-qa/leftovers.ps1" | ssh $SSHO davebook-5 \
+        "mkdir -p /mnt/c/megapdf-qa && cat > /mnt/c/megapdf-qa/$tmp && $wps -NoProfile -ExecutionPolicy Bypass -File 'C:\\megapdf-qa\\$tmp'; rc=\$?; rm -f /mnt/c/megapdf-qa/$tmp; exit \$rc" 2>&1); then
+    emit < <(printf '%s\n' "$o" | tr -d '\r' | grep -E $'^(OK|ATTENTION)\t' | sed 's/\t/\tdavebook-5: /')
+    printf '%s\n' "$o" | tr -d '\r' | grep -qE $'^(OK|ATTENTION)\t' || attn "davebook-5: the leftover check printed nothing: $(printf '%s' "$o" | head -1)"
   else
-    attn "powershell.exe not found: Windows host not checked"
+    attn "davebook-5: ssh failed or the check errored, Windows not checked: $(printf '%s' "$o" | tr -d '\r' | head -1)"
   fi
 fi
 

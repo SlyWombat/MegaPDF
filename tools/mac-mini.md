@@ -8,7 +8,7 @@ things a runner cannot see.
 
 ## Reaching it
 
-- `ssh mac-mini` from the WSL user on GPD-DAVE, key-only, as the automation
+- `ssh mac-mini` from gpd-worker (GPD-DAVE's WSL until 2026-11-14), key-only, as the automation
   account `claude` (admin, no passwordless sudo — builds never need it).
   Screen Sharing is on for the rare case a dialog must be clicked.
 - Keep every bit of state under `/Users/claude`. Never touch the owner's

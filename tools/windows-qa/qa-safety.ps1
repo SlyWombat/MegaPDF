@@ -3,7 +3,7 @@
 #   1. A QA script never loses the person's own MegaPDF data. Start-QaUserDataWatch copies
 #      %LOCALAPPDATA%\MegaPDF and the package's own data folder
 #      (%LOCALAPPDATA%\Packages\ElectricRV.MegaPDF_fba94j4nmgb9y) to
-#      D:\megapdf-qa\backup-<timestamp>\ before anything else runs, and
+#      $QaScratch\backup-<timestamp>\ before anything else runs, and
 #      Stop-QaUserDataWatch compares them at the end and says, loudly, what changed.
 #
 #   2. A QA script never removes a package it did not install itself. Removing a package
@@ -20,7 +20,8 @@
 
 $global:QaPackageName = 'ElectricRV.MegaPDF'
 $global:QaPackageFamily = 'ElectricRV.MegaPDF_fba94j4nmgb9y'
-$global:QaScratch = 'D:\megapdf-qa'
+# Scratch: C:\megapdf-qa on davebook-5 (#853), or wherever MEGAPDF_QA_SCRATCH points.
+$global:QaScratch = if ($env:MEGAPDF_QA_SCRATCH) { $env:MEGAPDF_QA_SCRATCH } else { 'C:\megapdf-qa' }
 # What Install-QaTestPackage installed: the PackageFullName, one line. Removal needs it.
 $global:QaInstalledMarker = Join-Path $global:QaScratch 'qa-installed-package.txt'
 
@@ -122,6 +123,67 @@ function Stop-QaUserDataWatch($Watch) {
     foreach ($line in $report) { Write-Host "!!   $line" -ForegroundColor Red }
     Write-Host '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!' -ForegroundColor Red
     return $false
+}
+
+# Checks that Start-QaUserDataWatch's copy is whole: for every data folder that existed,
+# the copy exists and holds the same number of files. Run it before anything that could
+# delete the data (an uninstall); robocopy skips a locked file and carries on (#853).
+function Test-QaBackupComplete($Watch) {
+    $ok = $true
+    foreach ($entry in (Get-QaUserDataFolders).GetEnumerator()) {
+        if ($null -eq $Watch.Before[$entry.Key]) { continue }
+        $copy = Join-Path $Watch.Backup $entry.Key
+        $src = @(Get-ChildItem -LiteralPath $entry.Value -Recurse -Force -File -ErrorAction SilentlyContinue).Count
+        $dst = -1
+        if (Test-Path -LiteralPath $copy) { $dst = @(Get-ChildItem -LiteralPath $copy -Recurse -Force -File -ErrorAction SilentlyContinue).Count }
+        if ($dst -lt 0) { Write-Host "!! no copy of $($entry.Value) in $($Watch.Backup)" -ForegroundColor Red; $ok = $false }
+        elseif ($dst -ne $src) { Write-Host "!! the copy of $($entry.Value) has $dst files, the folder has $src" -ForegroundColor Red; $ok = $false }
+        else { Write-Host "backup checked: $($entry.Key), $src files" }
+    }
+    return $ok
+}
+
+# Copies the packaged app's data back from Start-QaUserDataWatch's copy into the package's
+# data folder, after an uninstall and a reinstall under the same package family (#853).
+# Only the app's own state: the system-managed folders stay as the install made them.
+# MegaPDF must not be running.
+function Restore-QaPackageData($Watch) {
+    $copy = Join-Path $Watch.Backup 'Package'
+    $dest = (Get-QaUserDataFolders)['Package']
+    if (-not (Test-Path -LiteralPath $copy)) { Write-Host 'restore: there was no package data to restore'; return $true }
+    if (-not (Test-Path -LiteralPath $dest)) { Write-Host "!! restore: $dest does not exist (is the package installed?)" -ForegroundColor Red; return $false }
+    $ok = $true
+    foreach ($sub in 'LocalCache', 'LocalState', 'RoamingState', 'Settings') {
+        $from = Join-Path $copy $sub
+        if (-not (Test-Path -LiteralPath $from)) { continue }
+        $null = & robocopy.exe $from (Join-Path $dest $sub) /E /COPY:DAT /DCOPY:T /XJ /R:2 /W:1 /NFL /NDL /NJH /NJS /NP
+        if ($LASTEXITCODE -ge 8) { Write-Host "!! restore of $sub was incomplete (robocopy $LASTEXITCODE)" -ForegroundColor Red; $ok = $false }
+        else { Write-Host "restored $sub" }
+    }
+    return $ok
+}
+
+# The code-signing certificate for test packages, in the CurrentUser\My store. Its subject
+# must equal the package's Publisher, or the test package gets another package family and
+# so another data folder. -Thumbprint picks one; otherwise exactly one unexpired certificate
+# with that subject must exist (tools\windows-qa\wack-cert.ps1 makes it). Returns it.
+function Get-QaSigningCert([string]$Publisher, [string]$Thumbprint) {
+    $all = @(Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert -ErrorAction SilentlyContinue)
+    if ($Thumbprint) {
+        $c = $all | Where-Object { $_.Thumbprint -eq $Thumbprint } | Select-Object -First 1
+        if (-not $c) { throw "no code-signing certificate $Thumbprint in CurrentUser\My" }
+        if ($c.Subject -ne $Publisher) { throw "certificate $Thumbprint has subject '$($c.Subject)'; the package Publisher is '$Publisher'" }
+        return $c
+    }
+    $m = @($all | Where-Object { $_.Subject -eq $Publisher -and $_.NotAfter -gt (Get-Date) })
+    if ($m.Count -eq 1) { return $m[0] }
+    if ($m.Count -eq 0) { throw "no code-signing certificate with subject '$Publisher' in CurrentUser\My: run tools\windows-qa\wack-cert.ps1" }
+    throw "$($m.Count) certificates have subject '$Publisher': pass -Thumbprint ($(($m | ForEach-Object Thumbprint) -join ', '))"
+}
+
+# The Publisher in the repo's app manifest.
+function Get-QaPublisher([string]$Repo) {
+    ([xml](Get-Content -LiteralPath (Join-Path $Repo 'src\MegaPDF.App\Package.appxmanifest') -Raw)).Package.Identity.Publisher
 }
 
 # For a script that dot-sources a helper rather than running top to bottom: the check

@@ -1,5 +1,10 @@
 # Windows Store screenshots — capture harness
 
+**No machine today (#853, 2026-12-27).** This rig was built for GPD-DAVE's 2560×1600 screen, and that machine
+is gone. davebook-5's 1620×1080 panel cannot hold the 2500×1550 window. 2.6 reuses the Windows Store
+screenshots; the first release that changes a screen in the listing needs a machine decided first
+(dave-1's screen can hold it, with Dave's yes and a scale change that is put back).
+
 Drives the installed MegaPDF package from WSL (via `powershell.exe`) with UI
 Automation and synthetic input, and captures the eight screenshots the Microsoft
 Store listing uses. The iOS and Android equivalents run in CI
