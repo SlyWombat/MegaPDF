@@ -32,6 +32,10 @@ The fixtures, and what each is for:
   page-rotate-*.pdf      the canary off-centre on a page with /Rotate 90, 180 and 270, and
                          on one that also has a CropBox origin and /UserUnit 2 (#825)
 
+  page-box-*.pdf         the canary on a page whose box does not start at 0,0: a MediaBox
+                         with no CropBox, a CropBox inherited from the page tree, and a
+                         CropBox larger than the MediaBox (#894)
+
 Deterministic: the same bytes every run, so the committed expectations hold.
 """
 import os
@@ -141,6 +145,28 @@ def gen_page_rotate_270():
 
 def gen_page_rotate_crop_unit():
     return _rotated(b"/Rotate 90 /CropBox [36 100 500 760] /UserUnit 2 ")
+
+
+def _boxed(page_boxes, tree_boxes=b""):
+    return build([
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        stream(b"", b"BT /F1 18 Tf 72 700 Td (KEEP CANARY-42-XYZ KEEP) Tj ET\n"),
+        b"<< /Type /Page /Parent 4 0 R " + page_boxes + b" /Resources << /Font << /F1 1 0 R >> >> /Contents 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 " + tree_boxes + b" >>",
+        b"<< /Type /Catalog /Pages 4 0 R >>",
+    ])
+
+
+def gen_page_box_media():
+    return _boxed(b"/MediaBox [0 100 612 892]")
+
+
+def gen_page_box_inherited():
+    return _boxed(b"/MediaBox [0 0 612 992]", b"/CropBox [0 100 612 892]")
+
+
+def gen_page_box_oversize_crop():
+    return _boxed(b"/MediaBox [0 100 612 892] /CropBox [0 0 612 992]")
 
 
 def gen_text_run_boundary():
@@ -696,6 +722,9 @@ FIXTURES = (
     ("metadata.pdf", gen_metadata),
     ("vector-canary.pdf", gen_vector_canary),
     ("vector-straddle.pdf", gen_vector_straddle),
+    ("page-box-media.pdf", gen_page_box_media),
+    ("page-box-inherited.pdf", gen_page_box_inherited),
+    ("page-box-oversize-crop.pdf", gen_page_box_oversize_crop),
     ("page-rotate-90.pdf", gen_page_rotate_90),
     ("page-rotate-180.pdf", gen_page_rotate_180),
     ("page-rotate-270.pdf", gen_page_rotate_270),

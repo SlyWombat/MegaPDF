@@ -2882,6 +2882,11 @@ void test_redaction_fixtures(const char* dir) {
         {"page-rotate-180", {}, 0, "a page turned upside down"},
         {"page-rotate-270", {}, 0, "a page turned three quarters"},
         {"page-rotate-crop-unit", {}, 0, "a turned page with a CropBox origin and /UserUnit 2"},
+        // #894: the area is where a person sees the word, 600 points up the page shown, though
+        // the word is 700 up in the file. The origin of the page is the box PDFium draws.
+        {"page-box-media", {{0, 125, 594, 268, 616}}, 0, "a MediaBox at 0,100 and no CropBox"},
+        {"page-box-inherited", {{0, 125, 594, 268, 616}}, 0, "a CropBox inherited from the page tree"},
+        {"page-box-oversize-crop", {{0, 125, 594, 268, 616}}, 0, "a CropBox larger than the MediaBox"},
         {"image-flate", {}, 0, "Flate pixels"},
         {"image-jpeg", {}, 0, "a baseline JPEG, re-encoded as Flate"},
         {"image-ccitt", {}, 0, "a CCITT Group 4 scan"},

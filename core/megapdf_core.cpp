@@ -50,7 +50,7 @@
 #include "fpdf_signature.h"   // MEGAPDF_DOC_SIGNED / MEGAPDF_DOC_SIGNED_CERTIFICATION (#476, #481)
 #include "fpdf_text.h"
 #include "fpdf_doc.h"   // FPDF_RemoveMetadata (patch 0027)
-#include "fpdf_transformpage.h"  // FPDFPage_GetCropBox; FPDF_CreateClipPathFromRects (patch 0026)
+#include "fpdf_transformpage.h"  // FPDFPage_GetMediaBox; FPDF_CreateClipPathFromRects (patch 0026)
 #include "fpdfview.h"
 
 // How many patches (tools/pdfium/patches) the PDFium this file is compiled against carries,
@@ -321,19 +321,23 @@ void InitFormFillInfo(FPDF_FORMFILLINFO* ffi) {
     ffi->FFI_DoGoToAction = FfiDoGoToAction;
 }
 
-// pdfium reports content in user space (MediaBox origin) but renders the CropBox.
-// Every coordinate that leaves the core has this subtracted (#28/#30), and the page's own
-// size comes back with it for the rotation term (#439).
+// PDFium reports content in user space but renders the page's bounding box: the CropBox, its
+// own or inherited, cut to the MediaBox, or the MediaBox when there is none. That box's corner
+// is subtracted from every coordinate that leaves the core (#28/#30), and the page's own size
+// comes back with it for the rotation term (#439).
+//
+// Not FPDFPage_GetCropBox: it answers only for a CropBox written on the page itself, so a page
+// with a MediaBox at 0,100 and no CropBox had everything on it 100 points out (#894).
 void ReadPageSpace(FPDF_PAGE page, double* x, double* y, double* w, double* h) {
     *x = 0.0;
     *y = 0.0;
     *w = 0.0;
     *h = 0.0;
     if (page == nullptr) return;
-    float l = 0, b = 0, r = 0, t = 0;
-    if (FPDFPage_GetCropBox(page, &l, &b, &r, &t) && r > l && t > b) {
-        *x = static_cast<double>(l);
-        *y = static_cast<double>(b);
+    FS_RECTF box{};
+    if (FPDF_GetPageBoundingBox(page, &box)) {
+        *x = static_cast<double>(box.left);
+        *y = static_cast<double>(box.bottom);
     }
     // The box PDFium renders, in the page's *unrotated* orientation: the width and height
     // calls answer the rotated size (that is contract 10's promise), so an odd quarter turn
