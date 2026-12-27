@@ -1601,7 +1601,17 @@ U16 Utf8ToUtf16(const std::vector<unsigned char>& in) {
     return out;
 }
 
-// The text of every text object on `text_page`, exactly as FPDFTextObj_GetText reports it,
+// The character at `i`. PDFium reports a hyphen at the end of a line as U+0002, its own mark
+// for "this word may go on", and a soft hyphen there the same way. The document drew a hyphen,
+// so that is what every reader in this file gets (#824): the text a person edits, the words a
+// redaction hunts for outside the page, and the glyphs it draws back.
+unsigned int CharacterAt(FPDF_TEXTPAGE text_page, int i) {
+    const unsigned int u = FPDFText_GetUnicode(text_page, i);
+    return u == 2 && FPDFText_IsHyphen(text_page, i) == 1 ? '-' : u;
+}
+
+// The text of every text object on `text_page`, as FPDFTextObj_GetText reports it but for the
+// line-end hyphen (CharacterAt),
 // from one pass over the page's characters (#149). FPDFTextObj_GetText walks the whole
 // character list on every call, so reading each object in turn was quadratic: 20,000 text
 // objects took 11 s to list and 24 s to judge an edit. Objects with no characters are absent.
@@ -1621,7 +1631,7 @@ ObjectTexts ReadObjectTexts(FPDF_TEXTPAGE text_page) {
     std::vector<unsigned int> unicode(static_cast<size_t>(count));
     std::vector<int> non_space_before(static_cast<size_t>(count) + 1, 0);
     for (int i = 0; i < count; i++) {
-        unicode[static_cast<size_t>(i)] = FPDFText_GetUnicode(text_page, i);
+        unicode[static_cast<size_t>(i)] = CharacterAt(text_page, i);
         non_space_before[static_cast<size_t>(i) + 1] =
             non_space_before[static_cast<size_t>(i)] + (unicode[static_cast<size_t>(i)] != L' ' ? 1 : 0);
     }
@@ -4500,7 +4510,7 @@ bool AuthoredTextIs(FPDF_TEXTPAGE text_page, FPDF_PAGEOBJECT obj, const unsigned
     const int count = FPDFText_CountChars(text_page);
     for (int i = 0; i < count; i++) {
         if (FPDFText_GetTextObject(text_page, i) != obj) continue;
-        const unsigned int u = FPDFText_GetUnicode(text_page, i);
+        const unsigned int u = CharacterAt(text_page, i);
         chars.push_back(Char{static_cast<unsigned short>(u > 0xFFFF ? 0xFFFD : u), FPDFText_IsGenerated(text_page, i) == 1});
     }
     size_t begin = 0, end = chars.size();
@@ -4871,7 +4881,7 @@ ObjectChars ReadObjectChars(FPDF_TEXTPAGE text_page) {
         FPDF_PAGEOBJECT obj = FPDFText_GetTextObject(text_page, i);
         if (obj == nullptr) continue;
         CharPos c{};
-        c.unicode = FPDFText_GetUnicode(text_page, i);
+        c.unicode = CharacterAt(text_page, i);
         c.generated = FPDFText_IsGenerated(text_page, i) == 1;
         FPDFText_GetCharOrigin(text_page, i, &c.ox, &c.oy);
         double l = 0, r = 0, b = 0, t = 0;
@@ -5226,7 +5236,7 @@ bool RewrittenRunIsExact(FPDF_PAGE page, int object_index, const std::vector<Cha
     for (int i = 0; i < count; i++) {
         if (FPDFText_GetTextObject(text_page, i) != obj || FPDFText_IsGenerated(text_page, i) == 1) continue;
         CharPos c{};
-        c.unicode = FPDFText_GetUnicode(text_page, i);
+        c.unicode = CharacterAt(text_page, i);
         if (IsInvisibleCharacter(c.unicode)) continue;
         FPDFText_GetCharOrigin(text_page, i, &c.ox, &c.oy);
         got.push_back(c);
@@ -5599,7 +5609,7 @@ bool RedactionLeftNothingUnlocked(FPDF_PAGE page, const std::vector<Area>& areas
     const int count = FPDFText_CountChars(text_page);
     for (int i = 0; i < count; i++) {
         if (FPDFText_IsGenerated(text_page, i) == 1) continue;
-        if (IsInvisibleCharacter(FPDFText_GetUnicode(text_page, i))) continue;
+        if (IsInvisibleCharacter(CharacterAt(text_page, i))) continue;
         // The same question the plan asked: is any of this glyph's ink inside an area?
         double l = 0, r = 0, b = 0, t = 0;
         if (!FPDFText_GetCharBox(text_page, i, &l, &r, &b, &t) || !(r > l && t > b)) continue;

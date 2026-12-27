@@ -26,6 +26,9 @@ The fixtures, and what each is for:
   form-xobject.pdf       one form XObject drawn on two pages, the canary inside it
   form-field.pdf         an AcroForm text field whose value is the canary
   link.pdf               a link annotation whose URI carries the canary
+  hyphen-*.pdf           a line that ends in a hyphen with another line below it, which
+                         PDFium reads back as U+0002: the hyphen in the area, with the
+                         word in a bookmark; and the hyphen left standing beside it (#824)
   metadata.pdf           the canary in /Info and in the XMP packet
   vector-canary.pdf      the canary drawn as filled vector paths, no text at all
   vector-straddle.pdf    a rule crossing the area, which must be clipped not dropped
@@ -116,6 +119,28 @@ def _one_page(content, extra_resources=b"", media=b"[0 0 612 792]"):
     assert pages == pages_num
     add(b"<< /Type /Catalog /Pages %d 0 R >>" % pages)
     return build(objs)
+
+
+def _two_lines(first, title):
+    content = b"BT /F1 18 Tf 72 700 Td (" + first + b") Tj ET\nBT /F1 18 Tf 72 676 Td (KEEP the next line) Tj ET\n"
+    return build([
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        stream(b"", content),
+        b"<< /Type /Page /Parent 4 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R >> >> "
+        b"/Contents 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Outlines /First 6 0 R /Last 6 0 R /Count 1 >>",
+        b"<< /Title (" + title + b") /Parent 5 0 R /Dest [3 0 R /Fit] >>",
+        b"<< /Type /Catalog /Pages 4 0 R /Outlines 5 0 R >>",
+    ])
+
+
+def gen_hyphen_removed():
+    return _two_lines(b"KEEP CANARY-42-XYZ-", b"CANARY-42-XYZ- and after")
+
+
+def gen_hyphen_kept():
+    return _two_lines(b"CANARY-42-XYZ KEEP-", b"Nothing secret")
 
 
 def gen_text_run_boundary():
@@ -668,6 +693,8 @@ FIXTURES = (
     ("form-xobject.pdf", gen_form_xobject),
     ("form-field.pdf", gen_form_field),
     ("link.pdf", gen_link),
+    ("hyphen-removed.pdf", gen_hyphen_removed),
+    ("hyphen-kept.pdf", gen_hyphen_kept),
     ("metadata.pdf", gen_metadata),
     ("vector-canary.pdf", gen_vector_canary),
     ("vector-straddle.pdf", gen_vector_straddle),
