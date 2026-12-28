@@ -97,6 +97,38 @@ bool BuildSelectionLayout(const megapdf_page* page, SelectionLayout* out);
 megapdf_rect SelectionToCrop(const SelectionLayout& layout, const megapdf_rect& r);
 void CropToSelection(const SelectionLayout& layout, double x, double y, double* out_x, double* out_y);
 
+// ---------------------------------------------------------------------------
+// MEGAPDF_WRITE_LAYOUT (#882): a page as rows of positioned words, built in megapdf_structure.cpp by
+// contract 9's word and row rules and written by megapdf_write_text.cpp. In the page's layout frame.
+// ---------------------------------------------------------------------------
+
+struct LayoutItem {
+    double left = 0;
+    std::vector<unsigned int> text;    // a word's code points; empty for a field
+    bool same_phrase = false;          // a word space after the item before it: one space, no column
+    bool wide_gap = false;             // contract 9 would start a new line here: at least two spaces
+    bool is_field = false;
+    megapdf_rect field_bounds{};       // crop space, as megapdf_form_field gives it
+    std::vector<unsigned short> field_name, field_value;
+};
+
+struct LayoutRow {
+    std::vector<LayoutItem> items;     // left to right
+    double centre = 0, height = 0;
+};
+
+struct RowLayout {
+    std::vector<LayoutRow> rows;                       // top to bottom
+    std::vector<std::vector<unsigned int>> rotated;    // text turned against the page, a line each
+    double cell = 6.0;                                 // the median character's advance: one column
+    double width = 0, height = 0;
+    bool has_text = false;
+    megapdf_block_image_info image{};                  // what a page without text shows instead
+};
+
+// The caller holds Lock(). Throws std::bad_alloc.
+void BuildRowLayout(const megapdf_page* page, bool with_fields, bool all_fields, RowLayout* out);
+
 }  // namespace megapdf_internal
 
 #endif  // MEGAPDF_CORE_INTERNAL_H

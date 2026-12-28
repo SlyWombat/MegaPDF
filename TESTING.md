@@ -956,7 +956,7 @@ build's `Release\` folder; on macOS, the same as Linux. Building the core needs 
 PDFium prebuilt — `tools/fetch-pdfium-linux.sh` / `tools/fetch-pdfium-mac.sh`, or
 `tools/pdfium/install-release.sh` on Windows — fetched first, same as `MEGAPDF_CORE_TESTS`.)
 
-`--help` lists every option (`--format txt|md`, `--pages`, `--out`,
+`--help` lists every option (`--format txt|md|layout`, `--pages`, `--out`,
 `--password-file`/`--password-stdin`, `--keep-lines`, `--page-marker`/`--no-page-breaks`,
 `--keep-furniture`, `--all-fields`/`--no-fields`, `--heuristic`, `--strict`, `--quiet`). There
 is deliberately no `--password` flag — the password is a file's first line or stdin's first
@@ -3321,6 +3321,26 @@ with 0 crashes, hangs and bad exits.
 
 Without the rule for text nobody can see, one public scan went from 4,828 to 10,333 headings: its
 recognised text names `FranklinGothic-Heavy` at weight 400, and lies under the picture of each page.
+
+**#882, `--format layout`** (2026-12-27, kdocker3). Two questions, answered over 6,083 files.
+
+*Did the existing formats move?* No. #878 against the change: headings, lists, paragraphs, F1 and
+reading order are the same in all five corpora, with 0 crashes, hangs and bad exits.
+
+*Does the new format hold every word?* Every character that `txt` writes is in `layout`, and nothing
+else, in every document (spaces, line breaks and hyphens aside). The exit code is the same as
+`txt` for every file. No line ends in a space, and the longest line is 984 characters.
+
+| corpus | F1 of `layout` against `txt` |
+|---|---|
+| private | 0.998891 |
+| public | 0.992358 |
+| ca | 0.999791 |
+| un | 0.990498 |
+| vendor | 0.997594 |
+
+The plan asked for 0.998. Three corpora are below it because a word split at the end of a line stays
+split in `layout`, which shows lines as printed, while `txt` joins it.
 
 **The status line on Mac and Linux** (#727, #816). `CheckStatusIsSpoken` in the self-test checks what is
 handed to the screen reader. By hand, before a release:

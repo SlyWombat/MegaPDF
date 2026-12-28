@@ -179,8 +179,19 @@ jobs:
               fail=1
             fi
           done
+          # #882: --format layout, and the two options it refuses.
+          "$BIN" extract tests/MegaPDF.Core.Tests/Fixtures/structure/statement.pdf --format layout --quiet > "$RUNNER_TEMP/statement.layout.txt"
+          rc=$?
+          [ "$rc" -eq 0 ] || { echo "::error title=exit code::--format layout expected 0, got $rc"; fail=1; }
+          diff -u core/tests/expected/structure/statement.layout.txt "$RUNNER_TEMP/statement.layout.txt" ||
+            { echo "::error title=megapdf-cli --format layout does not match its golden::statement"; fail=1; }
+          for option in --keep-lines --heuristic; do
+            "$BIN" extract tests/MegaPDF.Core.Tests/Fixtures/structure/statement.pdf --format layout $option > /dev/null
+            rc=$?
+            [ "$rc" -eq 1 ] || { echo "::error title=exit code::--format layout $option expected 1, got $rc"; fail=1; }
+          done
           if [ "$fail" -ne 0 ]; then exit 1; fi
-          echo "megapdf-cli: 10 fixtures match their txt and md goldens"
+          echo "megapdf-cli: 10 fixtures match their txt and md goldens, and one its layout golden"
 
       # Informational only (design #142 §7 measure 3's own precedent: poppler is another
       # heuristic, not truth): a rough token-multiset overlap between megapdf-cli's plain-text

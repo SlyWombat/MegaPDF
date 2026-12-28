@@ -1777,14 +1777,14 @@ MEGAPDF_API size_t megapdf_block_span_font(const megapdf_structure* s, size_t in
 
 /* --------------------------------------------------------------------------
  * Text and Markdown writers (#142, #355, #357), over contract 9's blocks. `format` picks the
- * output kind (MEGAPDF_WRITE_TEXT or MEGAPDF_WRITE_MARKDOWN) as another `megapdf_write_options`
+ * output kind (MEGAPDF_WRITE_TEXT, MEGAPDF_WRITE_MARKDOWN or MEGAPDF_WRITE_LAYOUT) as another `megapdf_write_options`
  * field, without breaking this signature or any existing caller — the same "frozen struct,
  * grown by new fields/enum values, never new parameters" shape contract 9 itself uses.
  * `megapdf_cli extract` (core/cli/megapdf_cli.cpp) is a thin shell over this one call.
  * ----------------------------------------------------------------------- */
 
 /** megapdf_write_options.format. */
-enum { MEGAPDF_WRITE_TEXT = 0, MEGAPDF_WRITE_MARKDOWN = 1 };
+enum { MEGAPDF_WRITE_TEXT = 0, MEGAPDF_WRITE_MARKDOWN = 1, MEGAPDF_WRITE_LAYOUT = 2 };
 
 /** megapdf_write_options.page_break: how pages are separated in the output. */
 typedef enum megapdf_page_break {
@@ -1813,7 +1813,7 @@ typedef struct megapdf_write_options {
 /**
  * Writes the document's text over pages [first_page, first_page + page_count) through `write`,
  * in the shape megapdf_save() already uses (one abort-able callback, no file I/O in the core).
- * `format` is MEGAPDF_WRITE_TEXT or MEGAPDF_WRITE_MARKDOWN; `options` may be NULL for the
+ * `format` is MEGAPDF_WRITE_TEXT, MEGAPDF_WRITE_MARKDOWN or MEGAPDF_WRITE_LAYOUT; `options` may be NULL for the
  * defaults above.
  *
  * Output is UTF-8, LF line endings, no BOM, built over contract 9's blocks (design §2/§3, the
@@ -1843,6 +1843,15 @@ typedef struct megapdf_write_options {
  * escaped; a table whose rows disagree on cell count is written one row per line, cells joined
  * by a tab. No page separator by default (a blank line, like between any two blocks) or with
  * MEGAPDF_PAGE_BREAK_NONE, `--page-marker` → "<!-- page N -->".
+ *
+ * MEGAPDF_WRITE_LAYOUT (#882): the page as it looks, not as it reads. Words on one baseline are one
+ * line, and what follows a gap stands at its own column, a column being the page's median character
+ * width: a
+ * table row stays together with its gaps, and newspaper columns are mixed line by line. It is not
+ * built from blocks. Headers and footers are always there; a form field is written as in
+ * MEGAPDF_WRITE_TEXT, where it stands; a word split at a line end stays split; text turned against
+ * the page follows its rows; one blank line stands for any larger gap; a picture is named only on a
+ * page that has no text. `page_break` and `fields` apply; the other options have no effect.
  *
  * In MEGAPDF_WRITE_TEXT a TABLE_ROW is its cells joined by a tab, and the rows of one table
  * follow each other on consecutive lines (no blank line between them); a FIGURE with alt text

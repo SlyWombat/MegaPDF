@@ -48,6 +48,17 @@ where it does not, or with
 .BR \-\-heuristic ,
 the structure is inferred from the layout of the page.
 .PP
+With
+.B \-\-format layout
+the output shows the page as it looks: words on the same line stay on one line, with
+the gaps between them, so a row of a table can be read as a row. On a page set in
+newspaper columns this mixes the columns line by line, which is why it is not the
+default. Headers and footers are always kept, a word split at the end of a line stays
+split, and a picture is only named on a page that has no text. It cannot be used with
+.B \-\-keep\-lines
+or
+.BR \-\-heuristic .
+.PP
 A page with no text layer (a scan, a photograph of a page) yields the placeholder
 .B [Page N has no text layer: 1 image, 600 \(mu 400 px, 21.0 \(mu 29.7 cm]
 in the output \(em naming what is on the page, or
@@ -76,7 +87,7 @@ is handed to the document once, and is overwritten in memory as soon as the docu
 has been opened, whether or not that succeeded.
 .SH OPTIONS
 .TP
-.BI \-\-format " txt|md"
+.BI \-\-format " txt|md|layout"
 output format (default txt)
 .TP
 .BI \-\-pages " <ranges>"

@@ -113,7 +113,7 @@ class FontKit:
             return 0
         return round(self.hmtx[glyph][0] * 1000 / self.upem)
 
-    def add(self, add, base_name, weight=None):
+    def add(self, add, base_name, weight=None, remap=()):
         codes = [b for b in range(32, 256) if b not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)]
         widths = [self.width(ord(bytes([b]).decode("cp1252"))) if b not in (0x81, 0x8D, 0x8F, 0x90, 0x9D) else 0
                   for b in range(32, 256)]
@@ -124,7 +124,10 @@ class FontKit:
              "/Ascent %d /Descent %d /CapHeight %d /StemV 80 /FontFile2 %d 0 R%s >>"
              % (base_name, " ".join(map(str, self.bbox)), self.ascent, self.descent, self.ascent, font_file,
                 "" if weight is None else " /FontWeight %d" % weight)).encode())
-        to_unicode = add(stream(b"", self._to_unicode_cmap(codes)))
+        cmap = self._to_unicode_cmap(codes)
+        for char, utf16 in remap:   # a character drawn as itself that stands for another
+            cmap = cmap.replace(b"<%02X> <%04X>\n" % (ord(char), ord(char)), b"<%02X> <%s>\n" % (ord(char), utf16))
+        to_unicode = add(stream(b"", cmap))
         font = add(
             ("<< /Type /Font /Subtype /TrueType /BaseFont /%s /FirstChar 32 /LastChar 255 "
              "/Widths [%s] /Encoding /WinAnsiEncoding /FontDescriptor %d 0 R /ToUnicode %d 0 R >>"
@@ -1011,6 +1014,37 @@ def gen_heavy_weight_names(regular, bold):
     return d.finish()
 
 
+def gen_statement(regular, bold):
+    """#882: an untagged statement. Amounts are right-aligned, one row has no amount, one description
+    takes two lines, and a vertical note runs up the margin. Read column by column, a reader cannot
+    tell which amount belongs to which row."""
+    d = Doc(regular, bold)
+    right = lambda text, edge: edge - sum(regular.width(ord(c)) for c in text) * 10 / 1000.0
+    body = text_ops(b"F2", 10, 72, 730, "Date") + text_ops(b"F2", 10, 150, 730, "Description")
+    body += text_ops(b"F2", 10, 480, 730, "Amount")
+    rows = (("Opening balance", "1,204.50"), ("Card payment, corner shop", "12.99"), ("Rent", "950.00"),
+            ("Transfer to savings", "200.00"), ("Note: address changed", None), ("Salary", "2,310.75"),
+            ("Electricity and water for the", "148.20"), ("Library fine", "0.75"), ("Train ticket", "36.40"),
+            ("Refund, train ticket", "36.40"), ("Card payment, bakery", "8.15"), ("Closing balance", "2,195.16"))
+    y = 700
+    for i, (what, amount) in enumerate(rows):
+        body += text_ops(b"F1", 10, 72, y, "%02d May" % (i + 1)) + text_ops(b"F1", 10, 150, y, what)
+        if amount:
+            body += text_ops(b"F1", 10, round(right(amount, 520), 2), y, amount)
+        if what.endswith("the"):
+            y -= 14
+            body += text_ops(b"F1", 10, 150, y, "months of March and April")
+        y -= 14
+    body += text_ops(b"F1", 10, 72, 420, "Questions? Ask at any branch.")
+    # Two halves in UTF-16: the mathematical bold A, U+1D400.
+    refs = d.font_refs() + b" /F3 %d 0 R" % regular.add(d.add, "MegaPDFStructureFixture-Symbols", remap=(("A", b"D835DC00"),))
+    d.font_refs = lambda: refs
+    body += text_ops(b"F1", 10, 72, 392, "Account type") + text_ops(b"F3", 10, 150, 392, "A")
+    body += b"BT /F1 8 Tf 0 1 -1 0 40 300 Tm (Keep this page for your records) Tj ET\n"
+    d.add_page(body)
+    return d.finish()
+
+
 def main():
     outdir = sys.argv[1] if len(sys.argv) > 1 else "tests/MegaPDF.Core.Tests/Fixtures/structure"
     os.makedirs(outdir, exist_ok=True)
@@ -1044,6 +1078,7 @@ def main():
         ("hyphen-accented.pdf", gen_hyphen_accented),
         ("jurat.pdf", gen_jurat),
         ("heavy-weight-names.pdf", gen_heavy_weight_names),
+        ("statement.pdf", gen_statement),
     )
     for name, gen in generators:
         data = gen(regular, bold)
