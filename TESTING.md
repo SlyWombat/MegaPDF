@@ -3308,6 +3308,14 @@ The first version followed the plan and took every column of `)`. F1 did not sho
 bracket of `(45,000 )` in a public financial table, of spaced-out code and of Arabic notes: the battery
 keeps furniture. Only the comparison of the Markdown did.
 
+**#878, `Black` and `Heavy` as bold** (2026-12-27, kdocker3, #843 against the change). 43 more headings in
+8 private documents: 32 numbered section titles in two copies of one specification, and 11 column titles in
+six order forms of one template. Nothing else changed in any corpus. F1 and reading order are the same,
+with 0 crashes, hangs and bad exits.
+
+Without the rule for text nobody can see, one public scan went from 4,828 to 10,333 headings: its
+recognised text names `FranklinGothic-Heavy` at weight 400, and lies under the picture of each page.
+
 ## Reporting
 
 For each issue: what you clicked, what you expected, what happened, and the PDF
