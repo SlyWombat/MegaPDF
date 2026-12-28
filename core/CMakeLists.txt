@@ -39,7 +39,8 @@ option(MEGAPDF_ASAN "AddressSanitizer for the core and its tests (GCC/Clang only
 option(MEGAPDF_SHRINK_SURVEY "Build tools/shrink-survey (#6); needs libjpeg-turbo" OFF)
 
 add_library(megapdf_core SHARED megapdf_core.cpp megapdf_structure.cpp megapdf_write_text.cpp megapdf_select.cpp megapdf_core.h
-    megapdf_core_internal.h)
+    megapdf_core_internal.h
+    megapdf_letters.h)
 # One header set for every platform: the prebuilts are all the same pdfium-binaries
 # release (libs/pdfium/*/VERSION), and only the Android tree vendors the headers.
 #

@@ -33,6 +33,7 @@
 
 #include "megapdf_core.h"
 #include "megapdf_core_internal.h"
+#include "megapdf_letters.h"
 
 #include "fpdf_edit.h"
 #include "fpdf_structtree.h"
@@ -188,6 +189,8 @@ constexpr double kGlyphMarkerGapEm = 0.15;
 constexpr double kListDepthClusterEm = 1.0;                    // marker x-clusters, 1 em tolerance.
 
 constexpr double kFurnitureBandFraction = 0.08;                // top/bottom 8% of the page.
+constexpr int kPageNumberRunPages = 3;                         // #837: this many pages counting up by 1...
+constexpr size_t kPageNumberMaxWords = 3;                      // ...in a first or last line this short.
 
 // #382: a reported font size below this never votes for the body size. Char::font_size is the
 // raw Tf operand (times the page unit), NOT the size the glyph is drawn at -- a producer that
@@ -710,6 +713,7 @@ struct PageWork {
     std::vector<Word> words;          // excludes characters flagged rotated
     std::vector<Word> leftover_words; // rotated characters, grouped the same way, kept separately
     std::vector<Line> lines;          // built from `words`; furniture lines removed before block-building
+    std::unordered_set<int> page_number_chars;   // #837: the characters of a page number found by counting
     int total_real_chars = 0;
     int rotated_chars = 0;
     PageFrame frame;                  // #472: the frame this page's layout ran in
@@ -1258,6 +1262,25 @@ bool MatchesBarePageNumberShape(const std::u32string& normalised) {
     return false;
 }
 
+// #837: the number a bare page-number line carries, or -1 when `line` is not one.
+long PageNumberOf(const PageWork& pw, const Line& line) {
+    if (line.words.size() > kPageNumberMaxWords) return -1;
+    if (!MatchesBarePageNumberShape(NormaliseLineText(pw.chars, pw.words, line))) return -1;
+    long number = -1;
+    for (int wi : line.words) {
+        for (unsigned int cp : WordCodepoints(pw.chars, pw.words[static_cast<size_t>(wi)])) {
+            if (IsAsciiDigit(cp)) {
+                number = (number < 0 ? 0 : number * 10) + static_cast<long>(cp - '0');
+                if (number > 999999) return -1;
+            } else if (number >= 0) {
+                return number;   // "5/12": the page, not the count
+            }
+        }
+        if (number >= 0) return number;
+    }
+    return number;
+}
+
 struct FurnitureLine {
     int page_index;
     int line_index;   // index into that page's `lines` before removal
@@ -1272,6 +1295,10 @@ struct FurnitureLine {
 // load (min(3, ceil(1/2)) = 1), which the single-page page-number-shape rule exists to
 // cover on its own — so the repeat rule here has a floor of 2 pages regardless of the
 // formula, a judgment call this file's PR description explains.
+//
+// #837: outside the band, a page number is known by its counting: the first or last line of
+// kPageNumberRunPages or more pages in a row, going up by exactly 1. Its characters are also
+// noted on the page, because a tagged page is built from its tree and not from these lines.
 std::vector<FurnitureLine> DetectFurniture(std::vector<PageWork>& pages) {
     std::vector<FurnitureLine> furniture;
     std::map<std::u32string, std::vector<FurnitureLine>> groups;
@@ -1297,6 +1324,34 @@ std::vector<FurnitureLine> DetectFurniture(std::vector<PageWork>& pages) {
     for (auto& entry : groups) {
         if (static_cast<int>(entry.second.size()) >= required) {
             furniture.insert(furniture.end(), entry.second.begin(), entry.second.end());
+        }
+    }
+    for (const bool top : {true, false}) {
+        std::vector<int> line_of(pages.size(), -1);
+        std::vector<long> number_of(pages.size(), -1);
+        for (size_t p = 0; p < pages.size(); p++) {
+            const auto& lines = pages[p].lines;
+            for (size_t li = 0; li < lines.size(); li++) {
+                const int best = line_of[p];
+                if (best < 0 || (top ? lines[li].t > lines[static_cast<size_t>(best)].t
+                                     : lines[li].b < lines[static_cast<size_t>(best)].b)) {
+                    line_of[p] = static_cast<int>(li);
+                }
+            }
+            if (line_of[p] >= 0) number_of[p] = PageNumberOf(pages[p], lines[static_cast<size_t>(line_of[p])]);
+        }
+        for (size_t first = 0, end = 0; first < pages.size(); first = end) {
+            end = first + 1;
+            if (number_of[first] < 0) continue;
+            while (end < pages.size() && number_of[end] == number_of[end - 1] + 1) end++;
+            if (end - first < static_cast<size_t>(kPageNumberRunPages)) continue;
+            for (size_t p = first; p < end; p++) {
+                furniture.push_back({pages[p].page_index, line_of[p]});
+                for (int wi : pages[p].lines[static_cast<size_t>(line_of[p])].words) {
+                    const Word& w = pages[p].words[static_cast<size_t>(wi)];
+                    pages[p].page_number_chars.insert(w.chars.begin(), w.chars.end());
+                }
+            }
         }
     }
     return furniture;
@@ -3216,6 +3271,8 @@ bool BuildTaggedPage(const megapdf_page* page, PageWork* pw, int page_index, uns
         } else if (c.artifact) {
             artifact_chars.push_back(static_cast<int>(ci));
             covered++;
+        } else if (pw->page_number_chars.count(static_cast<int>(ci)) != 0) {
+            artifact_chars.push_back(static_cast<int>(ci));   // #837: furniture the producer did not mark
         } else {
             uncovered_chars.push_back(static_cast<int>(ci));
         }
@@ -3241,7 +3298,14 @@ bool BuildTaggedPage(const megapdf_page* page, PageWork* pw, int page_index, uns
                     b.info.level = u.level;
                     b.level_fixed = true;
                 }
-                if (u.kind != MEGAPDF_BLOCK_FURNITURE || (flags & MEGAPDF_STRUCTURE_KEEP_FURNITURE)) content.push_back(std::move(b));
+                // #837: a page number tagged as text is furniture all the same.
+                if (!pw->page_number_chars.empty() && std::all_of(idx.begin(), idx.end(), [&](int ci) {
+                        return pw->page_number_chars.count(ci) != 0;
+                    })) {
+                    b.info.kind = MEGAPDF_BLOCK_FURNITURE;
+                    b.info.level = 0;
+                }
+                if (b.info.kind != MEGAPDF_BLOCK_FURNITURE || (flags & MEGAPDF_STRUCTURE_KEEP_FURNITURE)) content.push_back(std::move(b));
                 break;
             }
             case MEGAPDF_BLOCK_LIST_ITEM: {
@@ -3428,6 +3492,9 @@ void AssignHeadingLevels(std::vector<BlockImpl>* blocks) {
 // PARAGRAPH kind (a heading or list item is a different kind and never matches); "does not
 // end mid-sentence" stands in for the indent check, which would need per-block first-line
 // geometry this whole-range pass no longer has once blocks are built page by page.
+//
+// #837: across a page the new block also has to start with a lower-case letter. A page that
+// opens on a new sentence is common, and joining it to the last one is worse than not joining.
 void AssignContinuation(std::vector<BlockImpl>* blocks) {
     for (size_t i = 1; i < blocks->size(); i++) {
         BlockImpl& prev = (*blocks)[i - 1];
@@ -3437,7 +3504,9 @@ void AssignContinuation(std::vector<BlockImpl>* blocks) {
         if (!new_region) continue;
         const unsigned int last_cp = prev.text.empty() ? 0 : prev.text.back();
         const bool ends_sentence = last_cp == '.' || last_cp == '!' || last_cp == '?' || last_cp == ':' || last_cp == ';';
-        if (!ends_sentence) cur.info.continues = 1;
+        if (ends_sentence) continue;
+        if (prev.info.page != cur.info.page && (cur.text.empty() || !IsLowerLetter(cur.text.front()))) continue;
+        cur.info.continues = 1;
     }
 }
 
