@@ -36,6 +36,14 @@ state() {  # label. One leading tab: the top-level keys, not the coalitions' own
 
 load() {  # label plist
   launchctl bootout "$DOMAIN/$1" 2>/dev/null || true
+  # bootout returns before a running agent has gone: runsvc.sh traps the signal and waits for
+  # the runner to stop. A bootstrap before then fails with "5: Input/output error" and leaves
+  # the runner down (#854, 2026-12-28), so wait for the label to go, for up to a minute.
+  local waited=0
+  while launchctl print "$DOMAIN/$1" >/dev/null 2>&1 && [ $waited -lt 60 ]; do
+    sleep 1
+    waited=$((waited + 1))
+  done
   # Never `launchctl load`: from SSH it loads into the wrong domain. If bootstrap is
   # refused, stop here and report the error rather than fall back (#614).
   launchctl bootstrap "$DOMAIN" "$2"
