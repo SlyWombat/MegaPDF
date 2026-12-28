@@ -188,31 +188,64 @@ final class SignatureDetectionViewerModelTests: XCTestCase {
         }
     }
 
-    /// The quiet Save-a-copy notice (#481, #576): fires once, the first time a copy is
-    /// exported from a signed document's open, and never again for the same open. This is the
-    /// kept-signature wording -- #576 corrected it from "doesn't carry over to the copy",
-    /// which was untrue: `FPDF_SaveAsCopy` re-serialises the signature dictionary into the
-    /// copy, so it does carry over; only its validity does not.
-    func testSaveACopyNotesTheSignatureOnceThenStaysQuiet() async throws {
+    /// Everything the export sheet does once the person has chosen a place: it writes the staged
+    /// file there and hands that URL back, which is what `ContentView`'s `.fileExporter`
+    /// completion passes to `finishExport(savedTo:)` (the same stand-in as
+    /// `SaveACopyAdoptionTests.sheetWrites`).
+    private func sheetWrites(_ staged: URL?, as name: String) throws -> URL {
+        let staged = try XCTUnwrap(staged, "the copy is staged")
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("729-chosen-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let destination = folder.appendingPathComponent(name)
+        try FileManager.default.copyItem(at: staged, to: destination)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        return destination
+    }
+
+    private let keptNote = String(localized: "Saved. The copy carries the original's digital signature, and it is no longer valid.")
+    private let removedNote = String(localized: "Saved without the document's digital signature. The document you opened is unchanged.")
+
+    /// The Save-a-copy note (#481, #576, #729): nothing while the export sheet is up, then one
+    /// notice when the copy is saved, "Saved" and what became of the signature together. Said
+    /// once per open: a second copy says only "Saved". Before #729 the note was raised by
+    /// `exportFile`, under the opening sheet, and "Saved" then replaced it unseen. This is the
+    /// kept-signature wording -- `FPDF_SaveAsCopy` re-serialises the signature dictionary into
+    /// the copy, so it does carry over; only its validity does not.
+    func testSaveACopyNotesTheSignatureOnceAfterTheSheetCloses() async throws {
         let (model, url) = try await openModel(try fixture("signed-approval"))
         defer { try? FileManager.default.removeItem(at: url); model.close() }
 
         XCTAssertNil(model.notice)
-        _ = await model.exportFile(named: "copy.pdf")
-        XCTAssertEqual(model.notice, String(localized: "The copy carries the original's digital signature, and it is no longer valid."))
+        let staged = await model.exportFile(named: "copy.pdf")
+        XCTAssertNil(model.notice, "nothing is said while the export sheet is up")
+        model.finishExport(savedTo: try sheetWrites(staged, as: "copy.pdf"))
+        XCTAssertEqual(model.notice, keptNote)
 
-        // `showNotice` clears itself after four seconds (ViewerModel.showNotice) -- waited
-        // out here so the second export's silence is distinguishable from the first
-        // notice simply still being up.
-        try await Task.sleep(nanoseconds: 4_300_000_000)
-        XCTAssertNil(model.notice, "the transient notice clears itself")
-        _ = await model.exportFile(named: "copy2.pdf")
-        XCTAssertNil(model.notice, "the notice is once per open, not once per copy")
+        let again = await model.exportFile(named: "copy2.pdf")
+        model.finishExport(savedTo: try sheetWrites(again, as: "copy2.pdf"))
+        XCTAssertEqual(model.notice, String(localized: "Saved"), "the note is once per open, not once per copy")
+    }
+
+    /// #729: a cancelled sheet says nothing about the signature and does not use up the
+    /// once-per-open note, so the copy that is then saved still says it.
+    func testACancelledCopyDoesNotUseUpTheSignatureNote() async throws {
+        let (model, url) = try await openModel(try fixture("signed-approval"))
+        defer { try? FileManager.default.removeItem(at: url); model.close() }
+
+        _ = await model.exportFile(named: "copy.pdf")
+        model.finishExport(savedTo: nil)
+        XCTAssertNil(model.notice, "a cancelled sheet says nothing")
+
+        let staged = await model.exportFile(named: "copy.pdf")
+        model.finishExport(savedTo: try sheetWrites(staged, as: "copy.pdf"))
+        XCTAssertEqual(model.notice, keptNote)
     }
 
     /// #576: the signed-save question's Save-a-copy row removes the signature by default --
-    /// the quiet notice says so, the view model's own flags reflect it immediately, and the
-    /// saved file genuinely carries no signature when reopened through a fresh engine.
+    /// the note says so once the copy is saved (#729), the view model's own flags reflect it
+    /// immediately, and the saved file genuinely carries no signature when reopened through a
+    /// fresh engine.
     func testSaveACopyRemovingTheSignatureNotesItWasRemoved() async throws {
         let (model, url) = try await openModel(try fixture("signed-approval"))
         defer { try? FileManager.default.removeItem(at: url); model.close() }
@@ -220,12 +253,15 @@ final class SignatureDetectionViewerModelTests: XCTestCase {
         XCTAssertNil(model.notice)
         let copy = await model.exportFile(named: "copy.pdf", removeSignature: true)
         XCTAssertNotNil(copy)
-        XCTAssertEqual(model.notice, String(localized: "Saved without the document's digital signature. The document you opened is unchanged."))
+        XCTAssertNil(model.notice, "nothing is said while the export sheet is up")
         XCTAssertFalse(model.isSignedDocument, "removal reflects immediately in the view model's own flags")
 
-        guard let copy else { return }
+        let saved = try sheetWrites(copy, as: "copy.pdf")
+        model.finishExport(savedTo: saved)
+        XCTAssertEqual(model.notice, removedNote)
+
         let engine = PdfEngine.shared
-        let reopened = try await engine.open(file: copy)
+        let reopened = try await engine.open(file: saved)
         defer { Task { await engine.close(reopened) } }
         let flags = await engine.documentFlags(reopened)
         XCTAssertFalse(flags.contains(.signed), "the saved copy genuinely carries no signature when reopened")
@@ -251,12 +287,14 @@ final class SignatureDetectionViewerModelTests: XCTestCase {
         XCTAssertTrue(flags.contains(.signed), "the saved copy still carries the (now invalid) signature")
     }
 
-    /// Save a copy on an unsigned document never shows the notice.
+    /// Save a copy on an unsigned document says only "Saved".
     func testSaveACopyOnAnUnsignedDocumentNeverNotes() async throws {
         let (model, url) = try await openModel(try fixture("fixture"))
         defer { try? FileManager.default.removeItem(at: url); model.close() }
 
-        _ = await model.exportFile(named: "copy.pdf")
+        let staged = await model.exportFile(named: "copy.pdf")
         XCTAssertNil(model.notice)
+        model.finishExport(savedTo: try sheetWrites(staged, as: "copy.pdf"))
+        XCTAssertEqual(model.notice, String(localized: "Saved"))
     }
 }

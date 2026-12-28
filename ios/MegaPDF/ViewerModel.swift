@@ -211,6 +211,11 @@ final class ViewerModel: ObservableObject {
     /// The quiet, once-per-open note that Save a copy doesn't carry a signature to the copy
     /// (#481) is shown once, not on every copy exported from the same open document.
     private var signatureCopyNoticeShown = false
+    /// What became of a digital signature in the copy `exportFile` just staged (#729). It is said
+    /// by `finishExport`, after the export sheet has closed: raised while the sheet opened, the
+    /// notice sat under it unseen and was then replaced by "Saved".
+    private enum SignatureNote { case kept, removed }
+    private var pendingSignatureNote: SignatureNote?
     @Published var draftSize = defaultTextSize
     @Published var draftFont = PdfEngine.defaultFont
 
@@ -3420,10 +3425,12 @@ final class ViewerModel: ObservableObject {
         defer { busy.end(token) }
         let editsAtStart = editCount
         discardExportFile()
+        pendingSignatureNote = nil
         let staged: URL
         do {
             staged = try Self.namedStagingURL(for: name)
         } catch {
+            pendingSignatureNote = nil
             summaryForSave = nil
             statusMessage = String(localized: "Couldn't prepare the copy.")
             return nil
@@ -3445,20 +3452,13 @@ final class ViewerModel: ObservableObject {
             }
             exportEditCount = editsAtStart
             exportStagedURL = staged
-            // #481, #576: quiet and once per open -- the common, already-safe path (the signed
-            // original is untouched either way) still deserves the one fact about what became
-            // of the signature. The signature dictionary does carry over into a copy that keeps
-            // it (FPDF_SaveAsCopy re-serialises it) -- only its validity does not, which is why
-            // this no longer says the signature "doesn't carry over".
-            if (removedSignature || wasSigned), !signatureCopyNoticeShown {
-                signatureCopyNoticeShown = true
-                showNotice(removedSignature
-                    ? String(localized: "Saved without the document's digital signature. The document you opened is unchanged.")
-                    : String(localized: "The copy carries the original's digital signature, and it is no longer valid."))
-            }
+            // #481, #576, #729: what became of the signature is remembered here and said by
+            // finishExport once the sheet has closed, in the same notice as "Saved".
+            pendingSignatureNote = removedSignature ? .removed : (wasSigned ? .kept : nil)
             return staged
         } catch {
             try? FileManager.default.removeItem(at: staged.deletingLastPathComponent())
+            pendingSignatureNote = nil
             summaryForSave = nil
             statusMessage = String(localized: "Couldn't prepare the copy.")
             return nil
@@ -3588,16 +3588,34 @@ final class ViewerModel: ObservableObject {
         discardExportFile()
         let summary = summaryForSave
         summaryForSave = nil
+        let signatureNote = pendingSignatureNote
+        pendingSignatureNote = nil
         guard let destination else {
             // Cancelled: nothing was written, but the redaction was applied to the open
-            // document, so what it removed is still said.
+            // document, so what it removed is still said. Nothing is said about a signature,
+            // and the once-per-open note is kept for the next export that is saved (#729).
             if let summary { redactionSummary = summary }
             return
         }
         adopt(exportedCopy: destination)
         if exportEditCount == editCount { isDirty = false }
         exportEditCount = nil
-        confirmFinished(String(localized: "Saved"), detail: summary)
+        confirmFinished(savedTitle(signatureNote), detail: summary)
+    }
+
+    /// "Saved", or, the first time a copy of a digitally signed document is saved in this open,
+    /// "Saved" together with what became of its signature (#481, #576, #729). One notice, so
+    /// neither displaces the other. The signature dictionary does carry over into a copy that
+    /// keeps it (FPDF_SaveAsCopy re-serialises it); only its validity does not.
+    private func savedTitle(_ note: SignatureNote?) -> String {
+        guard let note, !signatureCopyNoticeShown else { return String(localized: "Saved") }
+        signatureCopyNoticeShown = true
+        switch note {
+        case .removed:
+            return String(localized: "Saved without the document's digital signature. The document you opened is unchanged.")
+        case .kept:
+            return String(localized: "Saved. The copy carries the original's digital signature, and it is no longer valid.")
+        }
     }
 
     /// Points the open document at the copy Save a copy just wrote (#572): everything an open
@@ -3931,6 +3949,7 @@ final class ViewerModel: ObservableObject {
         pendingFormText = nil
         scannedHintShown = false
         signatureCopyNoticeShown = false
+        pendingSignatureNote = nil
         clearSearch()
         ocrGeneration += 1
         ocrCache.removeAll()

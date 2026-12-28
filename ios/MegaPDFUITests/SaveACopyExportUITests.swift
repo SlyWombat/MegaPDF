@@ -36,20 +36,33 @@ final class SaveACopyExportUITests: XCTestCase {
     /// One page, one line of real text. Written out here rather than shared with
     /// `MarkdownExportUITests`: a helper file in this folder is a file the coverage map has to
     /// account for, and twenty lines of PDF is cheaper than that.
-    private func onePagePdfBase64(text: String) -> String {
+    ///
+    /// `signed` (#729) adds what the engine counts as a digital signature, the same shape as
+    /// `tools/gen_signature_fixtures.py`'s approval fixture: a `/FT /Sig` field whose `/V` is a
+    /// `/Sig` dictionary. Nothing in it verifies; the app only detects that one is there.
+    private func onePagePdfBase64(text: String, signed: Bool = false) -> String {
         var pdf = "%PDF-1.4\n"
         var offsets: [Int] = []
         func add(_ body: String) {
             offsets.append(pdf.utf8.count)
             pdf += "\(offsets.count) 0 obj\n\(body)\nendobj\n"
         }
-        add("<< /Type /Catalog /Pages 2 0 R >>")
+        add(signed ? "<< /Type /Catalog /Pages 2 0 R /AcroForm 6 0 R >>" : "<< /Type /Catalog /Pages 2 0 R >>")
         add("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
         add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-            + "/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>")
+            + "/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R"
+            + (signed ? " /Annots [7 0 R] >>" : " >>"))
         add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
         let content = "BT /F1 24 Tf 72 700 Td (\(text)) Tj ET"
         add("<< /Length \(content.utf8.count) >>\nstream\n\(content)\nendstream")
+        if signed {
+            add("<< /Fields [7 0 R] /SigFlags 3 >>")
+            add("<< /FT /Sig /Type /Annot /Subtype /Widget /Rect [0 0 0 0] /F 132 /P 3 0 R "
+                + "/T (Signature1) /V 8 0 R >>")
+            add("<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached "
+                + "/ByteRange [0 9 9 9] /Contents <\(String(repeating: "0", count: 256))> "
+                + "/M (D:20250101000000+00'00') >>")
+        }
         let xref = pdf.utf8.count
         pdf += "xref\n0 \(offsets.count + 1)\n0000000000 65535 f \n"
         for offset in offsets { pdf += String(format: "%010d 00000 n \n", offset) }
@@ -63,8 +76,8 @@ final class SaveACopyExportUITests: XCTestCase {
         return message
     }
 
-    private func launchWithADocument(_ text: String) {
-        app.launchEnvironment["MEGAPDF_UITEST_PDF_BASE64"] = onePagePdfBase64(text: text)
+    private func launchWithADocument(_ text: String, signed: Bool = false) {
+        app.launchEnvironment["MEGAPDF_UITEST_PDF_BASE64"] = onePagePdfBase64(text: text, signed: signed)
         app.launch()
         let page = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Page 1'")).firstMatch
         XCTAssertTrue(DocumentOpening.wait(for: page, in: app), dump(DocumentOpening.why(app, "the document did not open")))
@@ -130,5 +143,15 @@ final class SaveACopyExportUITests: XCTestCase {
         tapInMoreMenu(identifier: "viewerSaveCopy", label: "Save a copy")
         saveOnTheExportSheet("Save a copy")
         expectCompletionNotice("Saved")
+    }
+
+    /// #729: Save a copy of a digitally signed document says what became of the signature in
+    /// the one notice that follows the sheet, where it can be seen. It used to be raised while
+    /// the sheet opened, under it, and "Saved" then replaced it, so nobody saw it.
+    func testSaveACopyOfASignedDocumentSaysSoAfterTheSheet() {
+        launchWithADocument("MegaPDF Signed Copy Test", signed: true)
+        tapInMoreMenu(identifier: "viewerSaveCopy", label: "Save a copy")
+        saveOnTheExportSheet("Save a copy of a signed document")
+        expectCompletionNotice("Saved. The copy carries the original's digital signature, and it is no longer valid.")
     }
 }
