@@ -154,7 +154,7 @@ fun MegaPdfApp(viewModel: ViewerViewModel = viewModel(), screenshotState: String
     // names the file, it is written as Markdown: the row was the choice.
     val exportMarkdown = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/markdown")
-    ) { uri -> uri?.let { viewModel.exportMarkdown(it) } }
+    ) { uri -> if (uri != null) viewModel.exportMarkdown(uri) else viewModel.dropMarkdownExport() }
     // Save a copy from the Shrink for email result (#593): a PDF picker of its own, for #409's
     // reason, and never Save As — the shrunk copy is not the document being edited. Backing out
     // of the picker drops the copy, as dismissing the sheet does.
@@ -380,7 +380,7 @@ fun MegaPdfApp(viewModel: ViewerViewModel = viewModel(), screenshotState: String
                     if (viewModel.redactionMarkCount > 0) {
                         redactConfirm = RedactConfirm.EXPORT
                     } else {
-                        exportMarkdown.launch(markdownExportName(state.displayName))
+                        viewModel.prepareMarkdownExport()
                     }
                 },
                 // Shrink for email (#593): what is on screen, unsaved edits included (Dave,
@@ -564,7 +564,7 @@ fun MegaPdfApp(viewModel: ViewerViewModel = viewModel(), screenshotState: String
                                     RedactConfirm.SAVE ->
                                         if (viewModel.applyRedactions()) createDocument.launch(redactedName(state.displayName))
                                     RedactConfirm.EXPORT ->
-                                        if (viewModel.applyRedactionsForExport()) exportMarkdown.launch(markdownExportName(state.displayName))
+                                        if (viewModel.applyRedactionsForExport()) viewModel.prepareMarkdownExport()
                                     RedactConfirm.SHRINK ->
                                         if (viewModel.applyRedactionsForExport()) viewModel.shrinkForEmail()
                                 }
@@ -612,6 +612,19 @@ fun MegaPdfApp(viewModel: ViewerViewModel = viewModel(), screenshotState: String
                     },
                     onDismiss = viewModel::discardShrunkCopy,
                 )
+            }
+
+            // Export as Markdown (#683): the text is built first, scanned pages are offered for
+            // reading, and only then does the picker open, because opening the file empties it.
+            viewModel.readScansOffer?.let { pages ->
+                ReadScansSheet(pageCount = pages.size, onAnswer = viewModel::answerReadScans)
+            }
+            val markdownPickerWanted = viewModel.markdownPickerWanted
+            LaunchedEffect(markdownPickerWanted) {
+                if (markdownPickerWanted) {
+                    viewModel.consumeMarkdownPicker()
+                    exportMarkdown.launch(markdownExportName(state.displayName))
+                }
             }
 
             // The summary after saving, and the refusal when a redaction removed nothing.

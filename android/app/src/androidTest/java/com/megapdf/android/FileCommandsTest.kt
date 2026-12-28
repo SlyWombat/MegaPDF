@@ -3,16 +3,23 @@ package com.megapdf.android
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intended
 import androidx.test.espresso.intent.Intents.intending
+import androidx.test.espresso.intent.Intents.times
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasType
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.megapdf.engine.PdfRect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.hamcrest.CoreMatchers.allOf
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -31,6 +38,7 @@ import java.io.File
  *
  * - Export as Markdown (#386, #409) asks for a `text/markdown` document with a `.md` name,
  *   writes real Markdown through it, and leaves the document alone.
+ *   On a scan it offers to read the pages first (#683), and Stop never reaches the picker.
  * - Save a copy (#409) asks for a PDF, writes one, and the copy becomes the document.
  * - Share (#378) asks about unsaved changes first — Save, Share without saving, Cancel —
  *   and Share without saving hands the OS chooser a content:// grant on a copy.
@@ -67,13 +75,15 @@ class FileCommandsTest {
 
         rule.menu(str(R.string.export_markdown))
 
+        // The text is built before the picker opens (#683), so the picker is waited for.
+        rule.waitUntil(SETTLE_MS) { md.length() > 0 && !rule.viewModel.isSaving }
         // The picker was typed Markdown and offered lease-346.md — never a PDF name (#409).
         intended(allOf(
             hasAction(Intent.ACTION_CREATE_DOCUMENT),
             hasType("text/markdown"),
             hasExtra(Intent.EXTRA_TITLE, "lease-346.md"),
         ))
-        rule.waitUntil(SETTLE_MS) { md.length() > 0 && !rule.viewModel.isSaving }
+        assertFalse("no scanned page, so nothing is asked", rule.nodeExists(hasText(str(R.string.export_read_scans))))
         val text = md.readText()
         assertContains(text, "# Equipment Rental Agreement")
         assertContains(text, "## Options")
@@ -83,6 +93,69 @@ class FileCommandsTest {
         rule.waitForText(file.name)
         assertFalse(rule.viewModel.isDirty)
         assertFalse(rule.nodeExists(hasText("• " + file.name)))
+    }
+
+    /** Reads "scan page N" on the Nth read, and can press Stop inside one (#683). */
+    private inner class Scripted(val stopOn: Int = 0) : PageRecogniser {
+        var reads = 0
+        override suspend fun read(bitmap: Bitmap, pageWidthPoints: Double, pageHeightPoints: Double): OcrPage {
+            reads++
+            if (reads == stopOn) withContext(Dispatchers.Main) { rule.viewModel.busy.document.requestCancel() }
+            return OcrPage(listOf(OcrLine("scan page $reads", listOf(OcrWord(0, 11, PdfRect(72.0, 600.0, 200.0, 620.0))))))
+        }
+    }
+
+    /** Opens a two-page scan, taps Export as Markdown, and waits for the offer to read it. */
+    private fun offerFor(name: String, recogniser: PageRecogniser): File {
+        val scan = Fixtures.written("$name.pdf", LargeImagePdf.bytes(2))
+        rule.open(scan)
+        rule.runOnUiThread { rule.viewModel.recogniser = recogniser }
+        val md = Fixtures.empty("$name.md")
+        intending(allOf(hasAction(Intent.ACTION_CREATE_DOCUMENT), hasType("text/markdown")))
+            .respondWith(picked(Fixtures.uri(md)))
+        rule.menu(str(R.string.export_markdown))
+        rule.waitForText(str(R.string.export_read_scans_body_many, 2))
+        rule.onNode(hasText(str(R.string.export_read_scans))).assertIsOn()
+        return md
+    }
+
+    @Test
+    fun exportAsMarkdownOffersToReadAScanAndQuotesWhatWasRead() {
+        val recogniser = Scripted()
+        val md = offerFor("scan-read-683", recogniser)
+        rule.clickText(str(R.string.export_action))
+        rule.waitUntil(SETTLE_MS) { md.length() > 0 && !rule.viewModel.isSaving }
+        val text = md.readText()
+        assertContains(text, "is a scanned image, read by text recognition: the text may contain mistakes]")
+        assertContains(text, "> scan page 1")
+        assertContains(text, "> scan page 2")
+        assertEquals(2, recogniser.reads)
+        assertFalse(rule.viewModel.isDirty)
+    }
+
+    @Test
+    fun exportAsMarkdownWithTheSwitchOffReadsNothing() {
+        val recogniser = Scripted()
+        val md = offerFor("scan-unread-683", recogniser)
+        rule.clickText(str(R.string.export_read_scans))
+        rule.onNode(hasText(str(R.string.export_read_scans))).assertIsOff()
+        rule.clickText(str(R.string.export_action))
+        rule.waitUntil(SETTLE_MS) { md.length() > 0 && !rule.viewModel.isSaving }
+        assertContains(md.readText(), "has no text layer")
+        assertEquals(0, recogniser.reads)
+    }
+
+    @Test
+    fun stoppingTheReadingNeverOpensThePicker() {
+        val recogniser = Scripted(stopOn = 1)
+        val md = offerFor("scan-stopped-683", recogniser)
+        rule.clickText(str(R.string.export_action))
+        rule.waitUntil(SETTLE_MS) { rule.viewModel.statusMessage == str(R.string.work_stopped) }
+        rule.waitForIdle()
+        intended(hasAction(Intent.ACTION_CREATE_DOCUMENT), times(0))
+        assertFalse(md.exists())
+        assertEquals("it stopped on the first page", 1, recogniser.reads)
+        assertFalse(rule.viewModel.markdownPickerWanted)
     }
 
     @Test

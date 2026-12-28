@@ -137,6 +137,16 @@
 
     <!-- ES-REVIEW #724 — new, not yet read by the reviewer. -->
     <string name="export_markdown">Exportar como Markdown</string>
+    <!-- ES-REVIEW #683 — new, not yet read by the reviewer. -->
+    <string name="busy_reading_scans">Leyendo las páginas escaneadas…</string>
+    <!-- ES-REVIEW #683 — new, not yet read by the reviewer. -->
+    <string name="export_read_scans">Leer las páginas escaneadas</string>
+    <!-- ES-REVIEW #683 — new, not yet read by the reviewer. -->
+    <string name="export_read_scans_body_one">Una página es una imagen escaneada sin texto. El reconocimiento de texto puede leerla en este dispositivo en alrededor de un segundo. El texto puede contener errores.</string>
+    <!-- ES-REVIEW #683 — new, not yet read by the reviewer. -->
+    <string name="export_read_scans_body_many">%1$d páginas son imágenes escaneadas sin texto. El reconocimiento de texto puede leerlas en este dispositivo, alrededor de un segundo por página. El texto puede contener errores.</string>
+    <!-- ES-REVIEW #683 — new, not yet read by the reviewer. -->
+    <string name="export_action">Exportar</string>
     <!-- ES-REVIEW #724 — new, not yet read by the reviewer. -->
     <string name="exported_markdown">Exportado como Markdown</string>
     <!-- ES-REVIEW #724 — new, not yet read by the reviewer. -->

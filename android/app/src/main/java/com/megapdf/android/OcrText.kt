@@ -20,6 +20,17 @@ data class OcrLine(val text: String, val words: List<OcrWord>)
 /** Everything the recogniser read on one page, in the order it read it. */
 data class OcrPage(val lines: List<OcrLine>) {
 
+    /** The lines as the engine's export takes them (#683), each with the box around its words. */
+    fun forExport(page: Int): List<com.megapdf.engine.RecognisedLine> = lines.map { line ->
+        val box = PdfRect(
+            left = line.words.minOfOrNull { it.rect.left } ?: 0.0,
+            bottom = line.words.minOfOrNull { it.rect.bottom } ?: 0.0,
+            right = line.words.maxOfOrNull { it.rect.right } ?: 0.0,
+            top = line.words.maxOfOrNull { it.rect.top } ?: 0.0,
+        )
+        com.megapdf.engine.RecognisedLine(page, line.text, box)
+    }
+
     /**
      * Case-insensitive literal matches of [query], in reading order — the same contract as
      * `PdfPage.search`, so the caller merges the two without caring which produced a hit.

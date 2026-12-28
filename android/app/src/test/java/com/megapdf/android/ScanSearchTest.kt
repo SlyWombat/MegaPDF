@@ -121,6 +121,27 @@ class ScanSearchTest {
         assertEquals("the second search read nothing", 4, script.reads.size)
     }
 
+    /** #683: the Markdown export reads a page through here, and Find then has it, and the other way round. */
+    @Test fun aPageReadForAnExportIsReadOnceAndFindUsesIt() = runTest {
+        val script = Script(ownText = setOf(1))
+        val s = searcher(script)
+        assertEquals("invoice 1", s.page(0)?.lines?.single()?.text)
+        assertEquals("invoice 1", s.page(0)?.lines?.single()?.text)
+        assertNull("a page with text of its own is not read", s.page(1))
+        assertEquals(1, s.hits(0, "invoice", emptyList()).size)
+        assertEquals(listOf(0), script.reads)
+    }
+
+    @Test fun aLineForTheExportHasTheBoxAroundItsWords() {
+        val page = OcrPage(listOf(OcrLine("ab cd", listOf(
+            OcrWord(0, 2, PdfRect(10.0, 100.0, 30.0, 120.0)), OcrWord(3, 5, PdfRect(40.0, 98.0, 60.0, 119.0)),
+        ))))
+        assertEquals(
+            listOf(com.megapdf.engine.RecognisedLine(4, "ab cd", PdfRect(10.0, 98.0, 60.0, 120.0))),
+            page.forExport(4),
+        )
+    }
+
     @Test fun aPageWithTextOfItsOwnIsNeverRead() = runTest {
         val script = Script(ownText = setOf(0, 1))
         val s = searcher(script)
