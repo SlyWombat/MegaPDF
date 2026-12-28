@@ -1011,10 +1011,18 @@ MEGAPDF_API int megapdf_write_text_recognised(megapdf_document* document, int fi
         if (IsCancelled(cancel)) { cancelled = true; break; }
         const int page_index = first_page + rel;
 
-        if (rel > 0) {
-            // A continuing paragraph never joins across a printed page separator, even when
-            // contract 9 marks the next block `continues` (a paragraph split across a page, not
-            // a column): the separator always closes out whatever was pending first.
+        // #837: a sentence that runs over the page end is one paragraph, unless something is
+        // printed between the pages. Markdown prints nothing there but a page marker.
+        const bool prints_separator = is_markdown ? opt.page_break == MEGAPDF_PAGE_BREAK_MARKER
+                                                  : opt.page_break != MEGAPDF_PAGE_BREAK_NONE;
+        bool joins_last_page = false;
+        if (rel > 0 && !prints_separator && pending_open && pending_is_paragraph &&
+            !by_page[static_cast<size_t>(rel)].empty()) {
+            megapdf_block next{};
+            joins_last_page = megapdf_block_get(s, by_page[static_cast<size_t>(rel)].front(), &next) == MEGAPDF_OK &&
+                              next.kind == MEGAPDF_BLOCK_PARAGRAPH && next.continues != 0;
+        }
+        if (rel > 0 && !joins_last_page) {
             flush_pending();
             if (opt.page_break == MEGAPDF_PAGE_BREAK_MARKER) open_items.clear();   // the marker ends the list
             if (is_markdown) AppendPageSeparatorMarkdown(&out, opt.page_break, page_index + 1);

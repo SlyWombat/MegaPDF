@@ -875,6 +875,53 @@ def gen_hanging_markers(regular, bold):
     return d.finish()
 
 
+PAGE_NUMBER_PAGES = (
+    # Each page's lines. The first page ends mid-sentence and the second goes on with it, the second
+    # ends mid-sentence but the third opens a new one, and the fourth goes on with an accented letter.
+    ("Where the family cannot agree the question goes to a person who", "practises in the field of"),
+    ("alternative dispute resolution, and the answer is final.", "The list of all the gifts is kept with the"),
+    ("This page opens a sentence of its own.", "The costs are shared by the people who asked, and they"),
+    ("\u00e9galement by the estate, in equal parts.",),
+)
+
+
+def gen_page_number_in_body(regular, bold):
+    """#837: a page number well above the foot of the page (70 pt, where the footer band ends at 63),
+    which only its counting gives away, and sentences that run over the page end."""
+    d = Doc(regular, bold)
+    for i, lines in enumerate(PAGE_NUMBER_PAGES):
+        body = b"".join(text_ops(b"F1", 12, 72, 700 - k * 15, t) for k, t in enumerate(lines))
+        d.add_page(body + text_ops(b"F1", 12, 300, 70, str(i + 5)))
+    return d.finish()
+
+
+def gen_page_number_tagged(regular, bold):
+    """#837: page-number-in-body.pdf with a structure tree that calls the number a paragraph, and on
+    the last page leaves it out."""
+    d = Doc(regular, bold)
+    pages, elems = [], []
+    for i, lines in enumerate(PAGE_NUMBER_PAGES):
+        last = i + 1 == len(PAGE_NUMBER_PAGES)
+        body = b"".join(marked("P", k, text_ops(b"F1", 12, 72, 700 - k * 15, t)) for k, t in enumerate(lines))
+        number = text_ops(b"F1", 12, 300, 70, str(i + 5))
+        body += number if last else marked("P", len(lines), number)
+        pages.append(d.add_page(body, page_extra=b" /StructParents %d" % i))
+        elems.append(Elem("P", [(i, k) for k in range(len(lines))]))
+        if not last:
+            elems.append(Elem("P", [(i, len(lines))]))
+    emit_tree(d, [Elem("Document", elems)], pages)
+    return d.finish()
+
+
+def gen_page_totals(regular, bold):
+    """#837, the negative: every page ends in a number of its own that does not count up by one."""
+    d = Doc(regular, bold)
+    for i, total in enumerate(("112", "113", "87", "88")):
+        body = text_ops(b"F1", 12, 72, 700, "The amounts for quarter %s are listed here." % "ABCD"[i])
+        d.add_page(body + text_ops(b"F1", 12, 300, 200, total))
+    return d.finish()
+
+
 def main():
     outdir = sys.argv[1] if len(sys.argv) > 1 else "tests/MegaPDF.Core.Tests/Fixtures/structure"
     os.makedirs(outdir, exist_ok=True)
@@ -902,6 +949,9 @@ def main():
         ("tm-scaled-size.pdf", gen_tm_scaled_size),
         ("styled-run-edges.pdf", gen_styled_run_edges),
         ("hanging-markers.pdf", gen_hanging_markers),
+        ("page-number-in-body.pdf", gen_page_number_in_body),
+        ("page-number-tagged.pdf", gen_page_number_tagged),
+        ("page-totals.pdf", gen_page_totals),
     )
     for name, gen in generators:
         data = gen(regular, bold)

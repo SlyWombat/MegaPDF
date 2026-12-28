@@ -1640,7 +1640,8 @@ typedef struct megapdf_block {
     int page;             /* source page index, relative to the document, not the loaded range */
     megapdf_rect bounds;  /* crop space on that page; the whole page for PAGE_IMAGE */
     int object_index;     /* FIGURE: the image object's index; -1 otherwise */
-    int continues;        /* 1 when this block continues the previous one (a paragraph split across a column or page) */
+    int continues;        /* 1 when this block continues the previous one (a paragraph split across a column, or across a
+                             page when the new page starts with a lower-case letter, #837) */
     int source;           /* MEGAPDF_STRUCTURE_SOURCE_* for the page this block is on */
     int confidence;       /* 0..100 for the page this block is on; see megapdf_structure_page_confidence() */
 } megapdf_block;
@@ -1789,7 +1790,8 @@ enum { MEGAPDF_WRITE_TEXT = 0, MEGAPDF_WRITE_MARKDOWN = 1 };
 typedef enum megapdf_page_break {
     MEGAPDF_PAGE_BREAK_FORM_FEED = 0,  /* U+000C between pages (default; pdftotext's own convention) */
     MEGAPDF_PAGE_BREAK_MARKER = 1,     /* "--- page N ---" lines (txt); "<!-- page N -->" for #357's Markdown */
-    MEGAPDF_PAGE_BREAK_NONE = 2        /* no separator at all: a blank line, as between any two blocks */
+    MEGAPDF_PAGE_BREAK_NONE = 2        /* no separator at all: a blank line, as between any two blocks, or nothing
+                                          when a paragraph runs over the page end (#837) */
 } megapdf_page_break;
 
 /** megapdf_write_options.fields: which FIELD blocks (contract 9) the writer includes. */

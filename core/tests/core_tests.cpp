@@ -7130,6 +7130,10 @@ void test_structure_goldens(const std::string& fixtures, const std::string& sche
         {"furniture", repo + "/structure/furniture.pdf", 0, 0, MEGAPDF_STRUCTURE_KEEP_FURNITURE},
         {"lists", repo + "/structure/lists.pdf", 0, 0, 0},
         {"hanging-markers", repo + "/structure/hanging-markers.pdf", 0, 0, 0},   // #836
+        // #837: test_structure_page_numbers() asserts what these are for.
+        {"page-number-in-body", repo + "/structure/page-number-in-body.pdf", 0, 0, MEGAPDF_STRUCTURE_KEEP_FURNITURE},
+        {"page-number-tagged", repo + "/structure/page-number-tagged.pdf", 0, 0, MEGAPDF_STRUCTURE_KEEP_FURNITURE},
+        {"page-totals", repo + "/structure/page-totals.pdf", 0, 0, MEGAPDF_STRUCTURE_KEEP_FURNITURE},
         // #664: a bullet glyph that reads back as a letter, and the negative page that stops
         // the repetition rule becoming "the first word of any line is a bullet". See
         // gen_symbol_bullets()'s comment for the shape; test_structure_symbol_bullets()
@@ -7628,6 +7632,9 @@ void test_structure_no_stray_control_characters(const std::string& fixtures, con
         {"furniture", repo + "/structure/furniture.pdf", MEGAPDF_STRUCTURE_KEEP_FURNITURE},
         {"lists", repo + "/structure/lists.pdf", 0},
         {"hanging-markers", repo + "/structure/hanging-markers.pdf", 0},
+        {"page-number-in-body", repo + "/structure/page-number-in-body.pdf", 0},
+        {"page-number-tagged", repo + "/structure/page-number-tagged.pdf", 0},
+        {"page-totals", repo + "/structure/page-totals.pdf", 0},
         {"symbol-bullets", repo + "/structure/symbol-bullets.pdf", 0},
         {"symbol-bullets-document", repo + "/structure/symbol-bullets-document.pdf", 0},
         {"headings", repo + "/structure/headings.pdf", 0},
@@ -8533,8 +8540,51 @@ void test_write_text_goldens(const std::string& repo, const std::string& expecte
         {"tiny-font-size", repo + "/structure/tiny-font-size.pdf"},
         {"styled-run-edges", repo + "/structure/styled-run-edges.pdf"},   // #842
         {"hanging-markers", repo + "/structure/hanging-markers.pdf"},     // #836
+        {"page-number-in-body", repo + "/structure/page-number-in-body.pdf"},
+        {"page-number-tagged", repo + "/structure/page-number-tagged.pdf"},
+        {"page-totals", repo + "/structure/page-totals.pdf"},
     };
     for (const Case& c : cases) test_write_text_golden(c.name, c.path, expected_dir);
+}
+
+// #837: a page number that only its counting gives away is furniture, tagged or not, and a sentence
+// that runs over the page end is one paragraph unless something is printed between the pages.
+void test_page_numbers_and_page_ends(const std::string& repo) {
+    auto write = [](const std::string& path, int format, int page_break) {
+        Doc d(path);
+        TextSink sink;
+        megapdf_write_options opt{};
+        opt.page_break = page_break;
+        if (d.doc != nullptr) {
+            megapdf_write_text(d.doc, 0, megapdf_page_count(d.doc), format, &opt, write_to_text_sink, &sink, nullptr);
+        }
+        return sink.text;
+    };
+    const std::string joined = "practises in the field of alternative dispute resolution";
+    for (const char* name : {"page-number-in-body", "page-number-tagged"}) {
+        const std::string path = repo + "/structure/" + name + ".pdf";
+        const std::string label = std::string("page numbers ") + name;
+        const std::string md = write(path, MEGAPDF_WRITE_MARKDOWN, MEGAPDF_PAGE_BREAK_FORM_FEED);
+        check(md.find_first_of("5678") == std::string::npos, label + ": no page number is left", md);
+        check(md.find(joined) != std::string::npos, label + ": the sentence is one paragraph", md);
+        check(md.find("and they \xC3\xA9galement") != std::string::npos, label + ": and so is one before an accented letter", md);
+        check(md.find("kept with the\n\nThis page opens") != std::string::npos,
+              label + ": a page that opens a new sentence is not joined", md);
+        check(md == write(path, MEGAPDF_WRITE_MARKDOWN, MEGAPDF_PAGE_BREAK_NONE),
+              label + ": Markdown is the same with no page breaks asked for");
+        const std::string marked = write(path, MEGAPDF_WRITE_MARKDOWN, MEGAPDF_PAGE_BREAK_MARKER);
+        check(marked.find("in the field of\n\n<!-- page 2 -->\n\nalternative") != std::string::npos,
+              label + ": a page marker keeps the pages apart", marked);
+        const std::string text = write(path, MEGAPDF_WRITE_TEXT, MEGAPDF_PAGE_BREAK_NONE);
+        check(text.find(joined) != std::string::npos, label + ": text with no page breaks joins too", text);
+        const std::string fed = write(path, MEGAPDF_WRITE_TEXT, MEGAPDF_PAGE_BREAK_FORM_FEED);
+        check(fed.find("in the field of\n\f\nalternative") != std::string::npos,
+              label + ": a form feed keeps the pages apart", fed);
+    }
+    const std::string totals = write(repo + "/structure/page-totals.pdf", MEGAPDF_WRITE_MARKDOWN, MEGAPDF_PAGE_BREAK_NONE);
+    for (const char* total : {"112", "113", "87", "88"}) {
+        check(totals.find(total) != std::string::npos, std::string("page numbers: the total ") + total + " is kept", totals);
+    }
 }
 
 // #873: the same text on every machine for a document whose font is not embedded.
@@ -8612,6 +8662,9 @@ void test_write_markdown_goldens(const std::string& repo, const std::string& exp
         {"tiny-font-size", repo + "/structure/tiny-font-size.pdf"},
         {"styled-run-edges", repo + "/structure/styled-run-edges.pdf"},   // #842
         {"hanging-markers", repo + "/structure/hanging-markers.pdf"},     // #836
+        {"page-number-in-body", repo + "/structure/page-number-in-body.pdf"},
+        {"page-number-tagged", repo + "/structure/page-number-tagged.pdf"},
+        {"page-totals", repo + "/structure/page-totals.pdf"},
     };
     for (const Case& c : cases) test_write_markdown_golden(c.name, c.path, expected_dir);
 }
@@ -9223,6 +9276,9 @@ void test_markdown_round_trips(const std::string& repo, const std::string& expec
         {"tiny-font-size", repo + "/structure/tiny-font-size.pdf"},
         {"styled-run-edges", repo + "/structure/styled-run-edges.pdf"},   // #842
         {"hanging-markers", repo + "/structure/hanging-markers.pdf"},     // #836
+        {"page-number-in-body", repo + "/structure/page-number-in-body.pdf"},
+        {"page-number-tagged", repo + "/structure/page-number-tagged.pdf"},
+        {"page-totals", repo + "/structure/page-totals.pdf"},
     };
     for (const Case& c : cases) test_markdown_round_trip(c.name, c.path, expected_dir);
 }
@@ -11105,6 +11161,7 @@ int main(int argc, char** argv) {
     test_structure_tiny_font_size(std::string(MEGAPDF_REPO_FIXTURES));
     test_structure_tagged_mutations(std::string(MEGAPDF_REPO_FIXTURES));
     test_write_text_goldens(std::string(MEGAPDF_REPO_FIXTURES), argv[4]);
+    test_page_numbers_and_page_ends(std::string(MEGAPDF_REPO_FIXTURES));
     test_write_text_nonembedded_fonts(argv[1], argv[4]);
     test_write_text_findability(argv[2]);
     test_write_markdown_goldens(std::string(MEGAPDF_REPO_FIXTURES), argv[4]);

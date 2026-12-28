@@ -459,6 +459,12 @@ follow in the issues #142 tracks, with no change to this section.
    that starts with its own marker, `iii) text`: Markdown has no lettered lists, and an added `1.`
    is not in the document. A numbered or bulleted item is indented to its parent item's text, and
    not at all without a parent, because four spaces under no list are a code block (#904).
+9. **A page number is known by its counting** (#837). The first or last line of three or more pages
+   in a row, going up by one, is furniture wherever it sits on the page, tagged or not. Any other
+   number stays.
+10. **A sentence that runs over the page end is one paragraph** (#837), when the next page starts
+    with a lower-case letter. Nothing is joined across something printed between the pages: a page
+    marker, or the form feed that plain text has by default.
 
 #### Planned for 2.6 (decided 2026-12-27, **not built yet**)
 
@@ -466,9 +472,6 @@ What the export will promise once these issues close. Move each line into the be
 delete it here, in the PR that ships it. Design and measurements are on the issues; the order is in
 [`docs/release-plans/2.6-implementation-guide.md`](docs/release-plans/2.6-implementation-guide.md).
 
-- **A page number is recognised by counting up by one over three or more pages**, wherever it sits on
-  the page, tagged or not. A sentence that runs over the page end is joined in Markdown, unless page
-  markers were asked for (#837).
 - **A word split at a line end is joined when its second half starts with any lower-case Latin
   letter**, not only `a`–`z` (#756, #728).
 - **A column of three or more lone `)` is furniture**, and a bold line under an underscore rule is a

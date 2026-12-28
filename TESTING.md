@@ -3258,6 +3258,23 @@ The text a reader sees is the same in every document, apart from the added `1.` 
 used to show. Lines that become code because they start with a tab are not changed (57 private, 70
 public, 50 un).
 
+**#837, page numbers and page ends** (2026-12-27, kdocker3, #841 against the change). F1 is the same in all
+five corpora, with 0 crashes, hangs and bad exits:
+
+| corpus | paragraphs dropped as page numbers or their effects | order τ (poppler), mean | pages τ up / down by over 0.02 | Markdown changed | sentences joined over a page end |
+|---|---|---|---|---|---|
+| private | 299 in 14 documents | 0.8969 = | 1 / 1 | 234 documents | 651 |
+| public | 1 in 1 | 0.9480 = | 0 / 0 | 33 | 1,229 |
+| ca | 0 | 0.9714 = | 0 / 0 | 0 | 0 |
+| un | 900 in 6 | 0.9655 → 0.9712 | 118 / 1 | 31 | 207 |
+| vendor | 21 in 1 | 0.9513 = | 0 / 0 | 3 | 8 |
+
+54 of the joins were read, 14 each from private and un, 22 from public and 4 from vendor. Those in private,
+un and vendor were real sentences or code lines, but for one doubtful private one. In public most are
+Federal Register pages whose margin text was already inside the paragraph, and still is. Headings changed
+in 3 private documents and 1 public one: nearly all were page numbers read as headings. On one scanned
+page a table now gives 9 more headings.
+
 ## Reporting
 
 For each issue: what you clicked, what you expected, what happened, and the PDF
