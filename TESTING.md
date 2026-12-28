@@ -3286,6 +3286,16 @@ kept it (`peut-être`, `bien-être`; the others are `multi-éléments` and `Ré-
 document is a public scan with one garbled word. A line that ends at
 a word's own hyphen looks the same as a split word, and `a`–`z` has always had that cost.
 
+**The status line on Mac and Linux** (#727, #816). `CheckStatusIsSpoken` in the self-test checks what is
+handed to the screen reader. By hand, before a release:
+
+1. On a Mac with VoiceOver on, save a changed document, run Shrink on one that has nothing to shrink, and
+   stop a search. Each result is spoken once. Switch tabs, and move to a checkbox with Tab: the status line
+   is not spoken.
+2. On Linux with Orca, the same three results.
+3. On both, in French at 800 px wide, use a command the document does not allow. Hovering over the
+   shortened message shows the whole sentence.
+
 ## Reporting
 
 For each issue: what you clicked, what you expected, what happened, and the PDF

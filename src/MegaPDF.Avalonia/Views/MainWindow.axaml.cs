@@ -271,6 +271,7 @@ public partial class MainWindow : Window
             old.PageRewriteConfirmationRequested -= ConfirmPageRewriteAsync;
             old.PrintDestinationRequested -= ChoosePrinterAsync;
             old.PropertyChanged -= OnActiveDocumentPropertyChanged;
+            old.StatusAnnounced -= AnnounceStatus;
 
             // "Cancel, don't restore" applies to VM state that drives shared chrome,
             // not only to the view-only gesture state CancelTransientViewState deals
@@ -315,6 +316,8 @@ public partial class MainWindow : Window
             vm.PageRewriteConfirmationRequested += ConfirmPageRewriteAsync;
             vm.PrintDestinationRequested += ChoosePrinterAsync;
             vm.PropertyChanged += OnActiveDocumentPropertyChanged;
+            // The active tab's only, so a switch says nothing: no status was written (#727).
+            vm.StatusAnnounced += AnnounceStatus;
 
             // The incoming tab's own zoom, so the first Zoom change this window sees
             // for it corrects from the right "before" value (#528) rather than from
