@@ -110,6 +110,7 @@ constexpr double kSuperscriptGapEm = 0.2;     // tight forward gap only -- a let
 constexpr double kSuperscriptOffsetEm = 1.0;  // vertical offset ceiling for that tight-gap case only.
 constexpr double kLineCentreOverlapFactor = 0.5;        // Lines: BuildLines' own constant, reused (megapdf_core.h:292-295).
 constexpr double kLineSplitFontSizeFactor = 2.0;        // ...and its horizontal-gap line split, mirrored.
+constexpr double kMarkerTabMaxEm = 6.0;                 // #836: ...except after a list marker, whose tab may be this wide.
 
 constexpr int kMaxCutDepth = 3;                                // XY-cut depth.
 constexpr double kHorizontalBandPitchFactor = 1.5;             // a horizontal gap > 1.5x median pitch cuts.
@@ -1145,12 +1146,30 @@ double WordHeight(const Word& w) { return w.t - w.b; }
 double WordCentre(const Word& w) { return (w.t + w.b) / 2.0; }
 double LineCentre(const Line& l) { return (l.t + l.b) / 2.0; }
 
+std::vector<unsigned int> WordCodepoints(const std::vector<Char>& chars, const Word& w) {
+    std::vector<unsigned int> cps;
+    cps.reserve(w.chars.size());
+    for (int i : w.chars) cps.push_back(chars[static_cast<size_t>(i)].unicode);
+    return cps;
+}
+
+// #836: a word that is a marker whatever follows it. A lone "-" or "*" is as likely to be a table's
+// empty cell, so a single character has to be a bullet and nothing else.
+bool IsTabbedMarker(const std::vector<unsigned int>& cps) {
+    return cps.size() == 1 ? IsUnambiguousBulletCodepoint(cps[0]) : IsListMarker(cps);
+}
+
 // design §1.2 "Lines": the same rule BuildLines uses (megapdf_core.h:292-295), reused here at
 // word granularity so the two policies never drift apart: words whose vertical centres are
 // within half the taller word's height share a baseline cluster; the cluster then splits
 // wherever the horizontal gap between consecutive (left-to-right) words exceeds twice the
 // larger of the two font sizes — the column/page-number-gutter split BuildLines also makes.
-std::vector<Line> BuildLines(const std::vector<Word>& words) {
+//
+// #836: with `chars`, a list marker standing alone keeps its text across a tab of up to
+// kMarkerTabMaxEm. A half-inch hanging indent at 12 pt leaves about 27 pt after "4.", over the
+// split, and a marker on a line of its own is then read after its first line, or as a column of
+// markers ahead of all their text.
+std::vector<Line> BuildLines(const std::vector<Word>& words, const std::vector<Char>* chars = nullptr) {
     std::vector<Line> lines;
     std::vector<bool> used(words.size(), false);
     for (size_t i = 0; i < words.size(); i++) {
@@ -1186,7 +1205,9 @@ std::vector<Line> BuildLines(const std::vector<Word>& words) {
             const auto& next = words[members[k]];
             const double gap = next.l - prev.r;
             const double bigger = (std::max)(prev.font_size, next.font_size);
-            if (gap > bigger * kLineSplitFontSizeFactor) {
+            const bool marker_tab = gap <= bigger * kMarkerTabMaxEm && current.size() == 1 && chars != nullptr &&
+                                    IsTabbedMarker(WordCodepoints(*chars, prev));
+            if (gap > bigger * kLineSplitFontSizeFactor && !marker_tab) {
                 flush();
                 current.clear();
             }
@@ -1200,13 +1221,6 @@ std::vector<Line> BuildLines(const std::vector<Word>& words) {
         return a.words[0] < b.words[0];
     });
     return lines;
-}
-
-std::vector<unsigned int> WordCodepoints(const std::vector<Char>& chars, const Word& w) {
-    std::vector<unsigned int> cps;
-    cps.reserve(w.chars.size());
-    for (int i : w.chars) cps.push_back(chars[static_cast<size_t>(i)].unicode);
-    return cps;
 }
 
 // The line's words, digit-normalised (a maximal run of digits becomes one '#') and joined by
@@ -1534,6 +1548,7 @@ struct BlockImpl {
     // Bookkeeping for the whole-range passes below; not part of the public surface.
     double heading_size = 0;
     bool heading_bold_at_body = false;
+    bool heading_tabbed_marker = false;   // #836: ...and it starts with a marker a tab away from its text
     bool level_fixed = false;   // #358: a tagged heading's level is the tree's; AssignHeadingLevels leaves it
 };
 
@@ -1904,6 +1919,13 @@ bool LineStartsListItem(const PageWork& pw, const Line& line, const ListMarkerCo
     return MarkerFaceIsDistinct(font, body_font) && ctx.AdmitsDocumentLetter(cps[0], font);
 }
 
+// #836: `line` starts with a marker and a gap that only the marker rule in BuildLines keeps whole.
+bool LineHasTabbedMarker(const PageWork& pw, const Line& line) {
+    std::vector<unsigned int> cps;
+    double gap_em = 0;
+    return LineMarkerCandidate(pw, line, &cps, &gap_em) && gap_em > kLineSplitFontSizeFactor && IsTabbedMarker(cps);
+}
+
 // One letter-valued marker candidate: where it starts and what it was drawn with (#669).
 struct SeenLetterMarker {
     unsigned int cp;
@@ -2110,6 +2132,7 @@ size_t GatherOneBlock(const PageWork& pw, const std::vector<int>& order, size_t 
         out->info.object_index = -1;
         out->heading_size = line_size;
         out->heading_bold_at_body = true;
+        out->heading_tabbed_marker = LineHasTabbedMarker(pw, line);
         const std::vector<int> group{li};
         const auto pieces = BuildPieces(ViewOf(pw), group,0);
         out->spans = SliceIntoSpans(pieces);
@@ -2258,6 +2281,9 @@ bool IsNumericLikeText(const U16& text) {
 // share "bold, <= body size, wide enough of a gap to end the previous block" by construction,
 // since GatherOneBlock only emits a HEADING block that way.
 //
+// #836: a heading that starts with a marker a tab away ("1.   Subscription") starts a new run.
+// Its number says it is not a label of the line above it.
+//
 // Called once per page (BuildPageContent), on that page's own `content` alone: a tabular/label
 // run whose last row falls on one page and continues at the top of the next is judged as two
 // separate, shorter runs rather than one, which can leave a short remainder run (as short as a
@@ -2277,7 +2303,7 @@ void DemoteFalsePositiveHeadingRuns(std::vector<BlockImpl>* content) {
         }
         size_t j = k + 1;
         while (j < content->size() && (*content)[j].info.kind == MEGAPDF_BLOCK_HEADING &&
-               (*content)[j].heading_bold_at_body) {
+               (*content)[j].heading_bold_at_body && !(*content)[j].heading_tabbed_marker) {
             j++;
         }
         const size_t run_len = j - k;
@@ -3471,7 +3497,7 @@ std::unique_ptr<megapdf_structure> BuildStructure(megapdf_document* document, in
         }
         pw.words = BuildWords(pw.chars, normal_idx);
         pw.leftover_words = BuildWords(pw.chars, rotated_idx);
-        pw.lines = BuildLines(pw.words);
+        pw.lines = BuildLines(pw.words, &pw.chars);
     }
 
     // Furniture (design §1.2 "Furniture"): detected once across the whole range, then pulled
@@ -3727,7 +3753,7 @@ bool BuildSelectionLayout(const megapdf_page* page, SelectionLayout* out) {
         }
         pw.words = BuildWords(pw.chars, normal_idx);
         pw.leftover_words = BuildWords(pw.chars, rotated_idx);
-        pw.lines = BuildLines(pw.words);
+        pw.lines = BuildLines(pw.words, &pw.chars);
 
         bool too_many_columns = false;
         std::vector<double> column_width;

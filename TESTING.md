@@ -3223,6 +3223,26 @@ Headings, lists and other blocks are the same in every document but one, where a
 `markdown-battery.sh`: 0 crashes, hangs and parse failures on all five. Asterisks still show inside list
 items that Markdown reads as code, which is #904.
 
+**#836, a list marker keeps its text** (2026-12-27, kdocker3, main with #842 against the change):
+
+| corpus | F1 before → after | order τ (poppler), mean | pages τ up / down by over 0.02 | list items | headings |
+|---|---|---|---|---|---|
+| private | 0.999008 = | 0.8968 → 0.8969 | 4 / 2 | 24,608 → 26,081 in 141 documents | 91,585 → 91,561 in 21 |
+| public | 0.981698 → 0.981699 | 0.9480 = | 7 / 3 | 40,475 → 40,777 in 18 | 95,582 → 95,581 in 4 |
+| ca | 0.999938 = | 0.9714 = | 0 / 0 | 1,952 → 1,970 in 3 | 1,799 = |
+| un | 0.999817 = | 0.9655 = | 0 / 0 | 9,024 → 9,095 in 4 | 3,479 = |
+| vendor | 0.998082 = | 0.9513 = | 0 / 0 | 2,737 → 2,756 in 3 | 2,237 → 2,234 in 2 |
+
+0 crashes, hangs and bad exits in both batteries. Public F1 is under the script's fixed 0.998 with and
+without the change. Order against the structure tree rose on 44 private pages and fell on none.
+
+The planned rule alone lost real headings: a bold title straight above `1.  Subscription` became a run of
+two bold lines, which the form-label rule (#375) turns into plain text. The loose number used to stand
+between them. A heading that carries its number now starts a new run (`hanging-markers.pdf`, page 3). Of
+the headings still lost, most are a number that stood alone, or are now part of a longer heading. In 8
+private and 2 public cases a bold line became the text of a list item, mostly in scanned text or
+crowded columns.
+
 ## Reporting
 
 For each issue: what you clicked, what you expected, what happened, and the PDF
