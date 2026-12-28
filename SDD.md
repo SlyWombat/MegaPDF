@@ -410,8 +410,9 @@ split PDFs (§1.4) — F8 only reads one that is already open.
 device's own text recognition before it writes the Markdown. What was read is quoted under a note
 that says so, and never enters contract 9: the block stays `PAGE_IMAGE`. The offer says how many
 pages there are, and reading is its default. Declining gives the bytes the export always gave.
-Stopping, or cancelling, writes nothing. A desktop with no recogniser (Linux) asks nothing and says
-the pages were not read. Mac and Linux do this now; the other apps follow under #683.
+Stopping, or cancelling, writes nothing. A desktop with no recogniser (Linux, or Windows with no
+text-recognition language) asks nothing and says the pages were not read. The three desktops do
+this now; the phones follow under #683.
 
 **Phased delivery (design: the 2026-09-24 staged-design comment on #142).** F8 is one shared
 core capability — document structure inference — consumed by two things in turn: a

@@ -1340,6 +1340,34 @@
     <value>Se guardó {0}</value>
     <comment>ES-REVIEW #724 — new, not yet read by the reviewer. Announced to a screen reader when a save finishes; {0} file name (#190)</comment>
   </data>
+  <data name="ExportedScansNotRead" xml:space="preserve">
+    <value>{0} exportado. Sus páginas escaneadas no se leyeron: este equipo no tiene reconocimiento de texto.</value>
+    <comment>ES-REVIEW #683 — new, not yet read by the reviewer. {0} = file name. The status line after an export on a machine with no recogniser</comment>
+  </data>
+  <data name="ReadScansTitle" xml:space="preserve">
+    <value>¿Leer las páginas escaneadas?</value>
+    <comment>ES-REVIEW #683 — new, not yet read by the reviewer. Dialog title, asked after the file is chosen</comment>
+  </data>
+  <data name="ReadScansBodyOne" xml:space="preserve">
+    <value>Una página de este documento es una imagen escaneada sin texto. MegaPDF puede leerla con el reconocimiento de texto de este equipo y poner el texto en la exportación. La lectura tarda alrededor de un segundo y el texto puede contener errores.</value>
+    <comment>ES-REVIEW #683 — new, not yet read by the reviewer. The dialog when exactly one page is a scan</comment>
+  </data>
+  <data name="ReadScansBodyMany" xml:space="preserve">
+    <value>{0} páginas de este documento son imágenes escaneadas sin texto. MegaPDF puede leerlas con el reconocimiento de texto de este equipo y poner el texto en la exportación. La lectura tarda alrededor de un segundo por página y el texto puede contener errores.</value>
+    <comment>ES-REVIEW #683 — new, not yet read by the reviewer. {0} = how many pages, never 0 or 1</comment>
+  </data>
+  <data name="ReadScansRead" xml:space="preserve">
+    <value>Leer y exportar</value>
+    <comment>ES-REVIEW #683 — new, not yet read by the reviewer. Button, the default</comment>
+  </data>
+  <data name="ReadScansWithoutReading" xml:space="preserve">
+    <value>Exportar sin leer</value>
+    <comment>ES-REVIEW #683 — new, not yet read by the reviewer. Button</comment>
+  </data>
+  <data name="BusyReadingScans" xml:space="preserve">
+    <value>Leyendo las páginas escaneadas…</value>
+    <comment>ES-REVIEW #683 — new, not yet read by the reviewer. The busy strip while pages are read</comment>
+  </data>
   <data name="ExportedAnnouncement" xml:space="preserve">
     <value>Se exportó {0}</value>
     <comment>ES-REVIEW #724 — new, not yet read by the reviewer. Announced to a screen reader when a Save As → Markdown export finishes; {0} file name (#386) — "Exported", not "Saved": the document itself is not saved by this</comment>

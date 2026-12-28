@@ -24,11 +24,14 @@ internal static class ScanSearchCheck
     private sealed class Scripted : IPageRecogniser
     {
         public int Reads;
+        /// <summary>Runs inside each read, with how many there have been: where the export's Stop is pressed.</summary>
+        public Action<int>? OnRead;
         public int MaxPixelsPerSide => 10_000;
 
         public OcrPage? Read(RenderedPage image, double pageWidth, double pageHeight)
         {
             var n = Interlocked.Increment(ref Reads);
+            OnRead?.Invoke(n);
             var text = $"scan page {n}";
             return new OcrPage([new OcrLine(text, [
                 new OcrWord(0, 4, new PdfRect(72, 100, 40, 20)),
@@ -78,6 +81,7 @@ internal static class ScanSearchCheck
             else
             {
                 await ScriptedAsync(window, scratch, Check);
+                await ExportAsync(window, scratch, Check);
                 await NoRecogniserAsync(window, fixturePath, scratch, Check);
                 await RealAsync(window, fixturePath, scratch, Check);
             }
@@ -143,6 +147,105 @@ internal static class ScanSearchCheck
 
         tab.ClearSearch();
         Check("the note is gone when the search is cleared", tab.ScanNoteVisibility == Visibility.Collapsed);
+    }
+
+    /// <summary>
+    /// #683: Save As → Markdown on a scan, after the picker. The question and its answers, Stop, and
+    /// the machine with no recogniser. An export that writes nothing must leave a file the person
+    /// chose to replace as it was, and no empty file where there was none.
+    /// </summary>
+    private static async Task ExportAsync(MainWindow window, string scratch, Action<string, bool> Check)
+    {
+        var script = new Scripted();
+        DocumentViewModel.RecogniserFactory = () => script;
+        var path = Path.Combine(scratch, "export-scan3.pdf");
+        File.WriteAllBytes(path, ScanPdf(Enumerable.Range(0, 3).Select(_ => Marked(306, 396)).ToList(), 612, 792));
+        var plain = PlainMarkdown(path);
+        const string Marker = "is a scanned image, read by text recognition: the text may contain mistakes]";
+        const string Before = "the file that was there before";
+        var target = Path.Combine(scratch, "export.md");
+        var tab = await window.Shell.OpenInTabAsync(path);
+        await Task.Delay(1500);
+        Check("export: a three-page scan opened", tab.IsDocumentOpen && tab.Pages.Count == 3);
+
+        string? announced = null;
+        void OnAnnounced(string text) => announced = text;
+        tab.Announced += OnAnnounced;
+        var asked = new List<int>();
+        Task<bool> Export(DocumentViewModel vm, ReadScansAnswer answer)
+        {
+            asked.Clear();
+            announced = null;
+            return vm.ExportMarkdownAsync(vm.CurrentDocument!, target, pages => { asked.Add(pages); return Task.FromResult(answer); });
+        }
+
+        File.WriteAllText(target, Before);
+        Check("export: Cancel writes nothing", !await Export(tab, ReadScansAnswer.Cancel) && File.ReadAllText(target) == Before);
+        Check("  it was asked once, with how many pages are scans", asked.SequenceEqual([3]));
+        Check("  and nothing was read", script.Reads == 0);
+        File.WriteAllText(target, "");   // what the picker may leave for a new name
+        await Export(tab, ReadScansAnswer.Cancel);
+        Check("  and an empty file the picker made is gone", !File.Exists(target));
+
+        Check("export: without reading writes exactly what it always wrote",
+              await Export(tab, ReadScansAnswer.WithoutReading) && File.ReadAllText(target) == plain);
+        Check("  and reads nothing", script.Reads == 0);
+        Check($"  and says Exported (\"{announced}\")", announced == Strings.ExportedAnnouncement("export.md"));
+
+        // Stop is pressed on the UI thread, as a person does, while the second page is being read.
+        File.WriteAllText(target, Before);
+        script.OnRead = n =>
+        {
+            if (n != 2)
+                return;
+            using var pressed = new ManualResetEventSlim();
+            window.DispatcherQueue.TryEnqueue(() => { tab.Busy.RequestCancel(); pressed.Set(); });
+            pressed.Wait(TimeSpan.FromSeconds(10));
+        };
+        var stopped = !await Export(tab, ReadScansAnswer.Read);
+        script.OnRead = null;
+        Check("export: Stop on the second page writes nothing", stopped && File.ReadAllText(target) == Before);
+        Check("  it stopped there, not at the end", script.Reads == 2);
+        Check($"  and says it was stopped (\"{announced}\")", announced == Strings.WorkStopped);
+        Check("  with nothing left running", !tab.Busy.IsWorking && !tab.Busy.CanCancel);
+
+        var done = await Export(tab, ReadScansAnswer.Read);
+        var written = File.ReadAllText(target);
+        Check("export: reading marks every page as read by text recognition", done && written.Split(Marker).Length - 1 == 3);
+        Check("  with each page's text quoted under its note", Enumerable.Range(1, 3).All(n => written.Contains($"> scan page {n}")));
+        Check("  reading only the page that Stop left unread", script.Reads == 3);
+        await tab.SearchAsync("scan page");
+        Check("  and Find uses what the export read", tab.SearchMatchCount == 3 && script.Reads == 3);
+        tab.ClearSearch();
+        Check("export: the document is unchanged", !tab.HasUnsavedChanges && tab.DocumentPath == path);
+        tab.Announced -= OnAnnounced;
+
+        // The question's own words and buttons.
+        var one = DocumentViewModel.ReadScansDialog(1);
+        var many = DocumentViewModel.ReadScansDialog(12);
+        Check("export: the question has its own words for one page, and counts several",
+              Equals(one.Content, Strings.ReadScansBodyOne) && Equals(many.Content, Strings.ReadScansBodyMany(12)));
+        Check("  and reading is its default button", many.DefaultButton == Microsoft.UI.Xaml.Controls.ContentDialogButton.Primary
+              && many.PrimaryButtonText == Strings.ReadScansRead);
+
+        DocumentViewModel.RecogniserFactory = () => null;   // Windows with no text-recognition language
+        var bare = Path.Combine(scratch, "export-norec.pdf");
+        File.Copy(path, bare, overwrite: true);
+        var without = await window.Shell.OpenInTabAsync(bare);
+        await Task.Delay(1500);
+        done = await Export(without, ReadScansAnswer.Read);
+        Check("export, no recogniser: nothing is asked, and the file is what it always was",
+              done && asked.Count == 0 && File.ReadAllText(target) == plain);
+        Check("  and a notice says the pages were not read",
+              without.IsPageToolNoticeOpen && without.PageToolNotice == Strings.ExportedScansNotRead("export.md"));
+    }
+
+    private static string PlainMarkdown(string path)
+    {
+        using var document = new PdfiumEngine().Open(path);
+        using var ms = new MemoryStream();
+        document.WriteMarkdown(ms);
+        return Encoding.UTF8.GetString(ms.ToArray());
     }
 
     /// <summary>
@@ -228,6 +331,13 @@ internal static class ScanSearchCheck
         using (var scan = new PdfiumEngine().Open(path))
         using (var page = scan.GetPage(0))
             Check("  and the engine's own search finds nothing on it", page.FindText("fixture").Count == 0);
+
+        // #683: exported first, so the export and not Find is what reads it.
+        var exportPath = Path.Combine(scratch, "real-scan.md");
+        var exported = await tab.ExportMarkdownAsync(tab.CurrentDocument!, exportPath, _ => Task.FromResult(ReadScansAnswer.Read));
+        Check("  and a Markdown export of it quotes \"fixture\" from what was read (#683)",
+              exported && File.ReadAllLines(exportPath).Any(l => l.StartsWith("> ", StringComparison.Ordinal)
+                                                                  && l.Contains("fixture", StringComparison.OrdinalIgnoreCase)));
 
         await tab.SearchAsync("fixture");
         Check("Find reads the scan with the real recogniser and finds \"fixture\"", tab.SearchMatchCount >= 1);
