@@ -3297,11 +3297,12 @@ same in all five corpora, with 0 crashes, hangs and bad exits.
 | un | 3,479 → 3,326 | 16 | 0 |
 | vendor | 2,234 = | 0 | 0 |
 
-The Markdown of every changed document was compared, and all four borders are signature blocks. All of
-un's lost headings were rows of underscores, most of them the line above a page's footnotes. The others
-are such rows, form lines and names, with three or four doubtful ones: an address (one document, three
-copies) and a form's title, each right under a row of underscores. One private and three public
-documents have some new headings, because the rows no longer make up runs that #375 demotes.
+The Markdown of every changed document was compared. All four borders are signature blocks. Of 504
+headings lost, 341 were rows of underscores (all 153 of un's). The 39 others in private are form lines
+and names, and an address and a form's title that are doubtful. The 124 others in public are in four
+scans of the Federal Register, where a row of underscores divides the entries; only some were read, and
+real headings are among them. 69 lines became headings, in 3 private documents and those 4 scans,
+because the rows no longer make up runs that #375 demotes.
 
 The first version followed the plan and took every column of `)`. F1 did not show that it also took the
 bracket of `(45,000 )` in a public financial table, of spaced-out code and of Arabic notes: the battery
