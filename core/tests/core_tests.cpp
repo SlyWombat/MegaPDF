@@ -55,6 +55,7 @@
 
 #include "megapdf_core.h"
 #include "megapdf_core_testing.h"
+#include "megapdf_font_names.h"
 #include "megapdf_letters.h"
 // PDFium itself, as the oracle for what the core reads (#149). On Windows its headers include
 // <windows.h>: keep out the min/max macros and the RPC headers' `small`.
@@ -7138,6 +7139,7 @@ void test_structure_goldens(const std::string& fixtures, const std::string& sche
         {"hyphen-accented", repo + "/structure/hyphen-accented.pdf", 0, 0, 0},   // #756
         // #843: with the border of ")" kept; the .txt and .md goldens are without it.
         {"jurat", repo + "/structure/jurat.pdf", 0, 0, MEGAPDF_STRUCTURE_KEEP_FURNITURE},
+        {"heavy-weight-names", repo + "/structure/heavy-weight-names.pdf", 0, 0, 0},   // #878
         // #664: a bullet glyph that reads back as a letter, and the negative page that stops
         // the repetition rule becoming "the first word of any line is a bullet". See
         // gen_symbol_bullets()'s comment for the shape; test_structure_symbol_bullets()
@@ -7641,6 +7643,7 @@ void test_structure_no_stray_control_characters(const std::string& fixtures, con
         {"page-totals", repo + "/structure/page-totals.pdf", 0},
         {"hyphen-accented", repo + "/structure/hyphen-accented.pdf", 0},
         {"jurat", repo + "/structure/jurat.pdf", 0},
+        {"heavy-weight-names", repo + "/structure/heavy-weight-names.pdf", 0},
         {"symbol-bullets", repo + "/structure/symbol-bullets.pdf", 0},
         {"symbol-bullets-document", repo + "/structure/symbol-bullets-document.pdf", 0},
         {"headings", repo + "/structure/headings.pdf", 0},
@@ -7772,6 +7775,31 @@ void test_lower_letters() {
         if (IsLowerLetter(cp) != expected) wrong += " " + std::to_string(cp);
     }
     check(wrong.empty(), "lower letters: the same as Unicode's table up to U+0180", wrong);
+}
+
+// #878: Black and Heavy as weights in a font's name, and not as the start of another word.
+void test_heavy_weight_names(const std::string& repo) {
+    for (const char* name : {"Arial-Black", "ABCDEF+Arial-Black", "ArialBlack", "Arial,Black", "FranklinGothic-Heavy",
+                             "Frutiger-ExtraBlack", "Frutiger-extrablack", "Avenir-BlackOblique"}) {
+        check(NameHasHeavyWeightWord(name), std::string("heavy names: a weight in ") + name);
+    }
+    for (const char* name : {"Blackadder", "BlackadderITC-Regular", "ABCDEF+Blackadder", "Heavyweight-Regular",
+                             "Fixture-Blackletter", "FuturaHvBT", "Dax-Medium", "HelveticaNeue-UltraLight", "Black", ""}) {
+        check(!NameHasHeavyWeightWord(name), std::string("heavy names: no weight in ") + name);
+    }
+    Doc d(repo + "/structure/heavy-weight-names.pdf");
+    megapdf_structure* s = d.doc ? megapdf_structure_load(d.doc, 0, 3, MEGAPDF_STRUCTURE_DEFAULT, nullptr) : nullptr;
+    check(s != nullptr, "heavy names: the fixture loads");
+    if (s == nullptr) return;
+    std::string bold;
+    for (size_t b = 0; b < megapdf_block_count(s); b++) {
+        for (size_t i = 0; i < megapdf_block_span_count(s, b); i++) {
+            megapdf_span span{};
+            if (megapdf_block_span_get(s, b, i, &span) == MEGAPDF_OK) bold += (span.flags & MEGAPDF_SPAN_BOLD) != 0 ? 'B' : '-';
+        }
+    }
+    megapdf_structure_free(s);
+    check(bold == "B-B--", "heavy names: bold by name, not bold, bold by declared weight, and two nobody can see", bold);
 }
 
 void test_structure_wrap_hyphen_across_indent() {
@@ -8576,6 +8604,7 @@ void test_write_text_goldens(const std::string& repo, const std::string& expecte
         {"page-totals", repo + "/structure/page-totals.pdf"},
         {"hyphen-accented", repo + "/structure/hyphen-accented.pdf"},     // #756
         {"jurat", repo + "/structure/jurat.pdf"},                         // #843
+        {"heavy-weight-names", repo + "/structure/heavy-weight-names.pdf"},   // #878
     };
     for (const Case& c : cases) test_write_text_golden(c.name, c.path, expected_dir);
 }
@@ -8700,6 +8729,7 @@ void test_write_markdown_goldens(const std::string& repo, const std::string& exp
         {"page-totals", repo + "/structure/page-totals.pdf"},
         {"hyphen-accented", repo + "/structure/hyphen-accented.pdf"},     // #756
         {"jurat", repo + "/structure/jurat.pdf"},                         // #843
+        {"heavy-weight-names", repo + "/structure/heavy-weight-names.pdf"},   // #878
     };
     for (const Case& c : cases) test_write_markdown_golden(c.name, c.path, expected_dir);
 }
@@ -9316,6 +9346,7 @@ void test_markdown_round_trips(const std::string& repo, const std::string& expec
         {"page-totals", repo + "/structure/page-totals.pdf"},
         {"hyphen-accented", repo + "/structure/hyphen-accented.pdf"},     // #756
         {"jurat", repo + "/structure/jurat.pdf"},                         // #843
+        {"heavy-weight-names", repo + "/structure/heavy-weight-names.pdf"},   // #878
     };
     for (const Case& c : cases) test_markdown_round_trip(c.name, c.path, expected_dir);
 }
@@ -11192,6 +11223,7 @@ int main(int argc, char** argv) {
     test_structure_no_stray_control_characters(argv[1], argv[2], std::string(MEGAPDF_REPO_FIXTURES));
     test_structure_tm_scaled_size(std::string(MEGAPDF_REPO_FIXTURES));
     test_lower_letters();
+    test_heavy_weight_names(std::string(MEGAPDF_REPO_FIXTURES));
     test_structure_wrap_hyphen_across_indent();
     test_structure_cross_block_hyphen();
     test_structure_span_font(std::string(MEGAPDF_REPO_FIXTURES));

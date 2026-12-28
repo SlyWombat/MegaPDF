@@ -33,6 +33,7 @@
 
 #include "megapdf_core.h"
 #include "megapdf_core_internal.h"
+#include "megapdf_font_names.h"
 #include "megapdf_letters.h"
 
 #include "fpdf_edit.h"
@@ -279,6 +280,7 @@ constexpr int kTaggedMaxDepth = 64;   // structure-tree recursion guard (a malfo
 
 // Implementation choices below design §1.2's level of description:
 constexpr double kFontSizeSpanToleranceRatio = 0.02;   // +-2%: two adjacent same-style runs count as one span.
+constexpr double kCoveringImageMinArea = 0.9;          // #878: a picture over this much of the page hides the text under it.
 constexpr int kBoldWeightThreshold = 600;              // FPDFText_GetFontWeight >= this is bold (400 normal, 700 bold).
 constexpr unsigned int kFontDescriptorItalicFlag = 0x40;      // PDF 1.7 Table 123, bit 7.
 constexpr unsigned int kFontDescriptorFixedPitchFlag = 0x1;   // ...bit 1.
@@ -739,7 +741,7 @@ double Em(double font_size) { return font_size > 0 ? font_size : 1.0; }
 // #514: `out_name` receives the family name as the document writes it -- the /BaseFont name,
 // subset tag and all. ClassifyStyle already read it to decide bold/italic/mono from the name,
 // so handing it back costs nothing beyond the copy.
-void ClassifyStyle(FPDF_TEXTPAGE tp, int i, bool* bold, bool* italic, bool* mono, std::string* out_name) {
+void ClassifyStyle(FPDF_TEXTPAGE tp, int i, bool hidden, bool* bold, bool* italic, bool* mono, std::string* out_name) {
     *bold = *italic = *mono = false;
     if (out_name != nullptr) out_name->clear();
     const int weight = FPDFText_GetFontWeight(tp, i);
@@ -758,6 +760,9 @@ void ClassifyStyle(FPDF_TEXTPAGE tp, int i, bool* bold, bool* italic, bool* mono
     lower.reserve(name.size());
     for (char c : name) lower += static_cast<char>((c >= 'A' && c <= 'Z') ? c + 32 : c);
     if (!*bold && lower.find("bold") != std::string::npos) *bold = true;
+    // #878. Not for text nobody can see: a scan's recognised text names whatever face the recogniser
+    // guessed, and on one scan that made 5,534 headings out of running text.
+    if (!*bold && !hidden && NameHasHeavyWeightWord(name)) *bold = true;
     if (!*italic && (lower.find("italic") != std::string::npos || lower.find("oblique") != std::string::npos)) *italic = true;
     if (!*mono && (lower.find("mono") != std::string::npos || lower.find("courier") != std::string::npos)) *mono = true;
     if (out_name != nullptr) *out_name = name;
@@ -807,6 +812,24 @@ std::unordered_map<FPDF_PAGEOBJECT, int> IndexPageObjects(FPDF_PAGE page) {
     return map;
 }
 
+// #878: the index of the last picture that covers the page and cannot be seen through, or -1. Text
+// drawn before it is under it: that is one of the two ways a scan carries its recognised text.
+int CoveringImage(FPDF_PAGE page) {
+    FS_RECTF box{};
+    if (!FPDF_GetPageBoundingBox(page, &box)) return -1;
+    const double area = std::fabs((box.right - box.left) * (box.top - box.bottom));
+    for (int i = FPDFPage_CountObjects(page) - 1; i >= 0 && area > 0; i--) {
+        FPDF_PAGEOBJECT obj = FPDFPage_GetObject(page, i);
+        if (obj == nullptr || FPDFPageObj_GetType(obj) != FPDF_PAGEOBJ_IMAGE || FPDFPageObj_HasTransparency(obj)) continue;
+        float l = 0, b = 0, r = 0, t = 0;
+        if (!FPDFPageObj_GetBounds(obj, &l, &b, &r, &t)) continue;
+        const double w = (std::min)(r, box.right) - (std::max)(l, box.left);
+        const double h = (std::min)(t, box.top) - (std::max)(b, box.bottom);
+        if (w > 0 && h > 0 && w * h >= kCoveringImageMinArea * area) return i;
+    }
+    return -1;
+}
+
 // #358: a text object's marked-content facts, read once per distinct object (a page has far
 // fewer text objects than characters) — its marked-content ID, and whether one of its content
 // marks is named /Artifact.
@@ -848,6 +871,7 @@ void ReadChars(const megapdf_page* page, PageWork* out) {
     if (tp == nullptr) return;
     const double unit = PageUnit(page);
     const auto obj_index = IndexPageObjects(raw);
+    const int covering_image = CoveringImage(raw);
     std::unordered_map<FPDF_PAGEOBJECT, ObjectMarks> marks_of;   // #358, per distinct text object
     const int count = FPDFText_CountChars(tp);
     out->chars.reserve(static_cast<size_t>((std::max)(0, count)));
@@ -920,7 +944,9 @@ void ReadChars(const megapdf_page* page, PageWork* out) {
             c.artifact = mit->second.artifact;
         }
         std::string font_name;
-        ClassifyStyle(tp, i, &c.bold, &c.italic, &c.mono, &font_name);
+        const bool hidden = (c.object_index >= 0 && c.object_index < covering_image) ||
+                            (obj != nullptr && FPDFTextObj_GetTextRenderMode(obj) == FPDF_TEXTRENDERMODE_INVISIBLE);
+        ClassifyStyle(tp, i, hidden, &c.bold, &c.italic, &c.mono, &font_name);
         c.font = out->InternFont(font_name);   // #514
         c.preceded_by_break = pending_break;
         pending_break = false;

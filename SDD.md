@@ -480,6 +480,10 @@ follow in the issues #142 tracks, with no change to this section.
     it is furniture; one that closes a `(` on its row is text and stays. Selecting and copying still
     gives the brackets, because they are on the page. A line right under a row of underscores, or
     beside the border, is a signatory's name and not a heading, and neither is the row itself.
+13. **`Black` and `Heavy` faces are bold** (#878), as `Bold` is, whatever weight the file declares.
+    The word has to stand on its own in the font's name: `Arial-Black` is a weight, `Blackadder` is
+    not. Text under a picture of the whole page, or not drawn at all, is a scan's recognised text; its
+    font is a guess, so the name does not count there.
 
 #### Planned for 2.6 (decided 2026-12-27, **not built yet**)
 
@@ -487,7 +491,6 @@ What the export will promise once these issues close. Move each line into the be
 delete it here, in the PR that ships it. Design and measurements are on the issues; the order is in
 [`docs/release-plans/2.6-implementation-guide.md`](docs/release-plans/2.6-implementation-guide.md).
 
-- **`Black` and `Heavy` faces count as bold**, whatever weight the file declares (#878).
 - **`megapdf-cli extract --format layout`** keeps the words of one baseline on one line, with the
   column gaps. Multi-column text comes out interleaved in this mode, so it is never the default
   (#882).

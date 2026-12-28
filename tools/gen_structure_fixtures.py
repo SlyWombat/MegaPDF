@@ -113,7 +113,7 @@ class FontKit:
             return 0
         return round(self.hmtx[glyph][0] * 1000 / self.upem)
 
-    def add(self, add, base_name):
+    def add(self, add, base_name, weight=None):
         codes = [b for b in range(32, 256) if b not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)]
         widths = [self.width(ord(bytes([b]).decode("cp1252"))) if b not in (0x81, 0x8D, 0x8F, 0x90, 0x9D) else 0
                   for b in range(32, 256)]
@@ -121,8 +121,9 @@ class FontKit:
         font_file = add(stream(b"/Length1 %d /Filter /FlateDecode" % len(self.program), program_z))
         descriptor = add(
             ("<< /Type /FontDescriptor /FontName /%s /Flags 32 /FontBBox [%s] /ItalicAngle 0 "
-             "/Ascent %d /Descent %d /CapHeight %d /StemV 80 /FontFile2 %d 0 R >>"
-             % (base_name, " ".join(map(str, self.bbox)), self.ascent, self.descent, self.ascent, font_file)).encode())
+             "/Ascent %d /Descent %d /CapHeight %d /StemV 80 /FontFile2 %d 0 R%s >>"
+             % (base_name, " ".join(map(str, self.bbox)), self.ascent, self.descent, self.ascent, font_file,
+                "" if weight is None else " /FontWeight %d" % weight)).encode())
         to_unicode = add(stream(b"", self._to_unicode_cmap(codes)))
         font = add(
             ("<< /Type /Font /Subtype /TrueType /BaseFont /%s /FirstChar 32 /LastChar 255 "
@@ -986,6 +987,30 @@ def gen_jurat(regular, bold):
     return d.finish()
 
 
+def gen_heavy_weight_names(regular, bold):
+    """#878: three faces that differ only in their name and the weight they declare. The first and the
+    last are bold, one by its name and one by its number; the middle one is neither. On page 2 the
+    first face is under a picture of the whole page, and on page 3 it is not drawn at all, the two
+    ways a scan carries its recognised text: its name then says nothing."""
+    d = Doc(regular, bold)
+    faces = (("Fixture-Black", 400, "This face is called Black and declares 400."),
+             ("Blackadder-Regular", 400, "This face is called Blackadder and declares 400."),
+             ("Fixture-Plain", 700, "This face has a plain name and declares 700."))
+    refs = d.font_refs()
+    body = b""
+    for i, (name, weight, text) in enumerate(faces):
+        refs += b" /F%d %d 0 R" % (i + 3, regular.add(d.add, name, weight))
+        body += text_ops(b"F%d" % (i + 3), 12, 72, 700 - i * 15, text)
+    cover = b" /XObject << /Cover %d 0 R >>" % d.add(stream(
+        b"/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8", b"\xf0"))
+    d.font_refs = lambda: refs
+    d.add_page(body)
+    d.add_page(text_ops(b"F3", 12, 72, 700, "Black, and under the picture of the page.") +
+               b"q 612 0 0 792 0 0 cm /Cover Do Q\n", extra_resources=cover)
+    d.add_page(b"3 Tr\n" + text_ops(b"F3", 12, 72, 700, "Black, and never drawn on the page.") + b"0 Tr\n")
+    return d.finish()
+
+
 def main():
     outdir = sys.argv[1] if len(sys.argv) > 1 else "tests/MegaPDF.Core.Tests/Fixtures/structure"
     os.makedirs(outdir, exist_ok=True)
@@ -1018,6 +1043,7 @@ def main():
         ("page-totals.pdf", gen_page_totals),
         ("hyphen-accented.pdf", gen_hyphen_accented),
         ("jurat.pdf", gen_jurat),
+        ("heavy-weight-names.pdf", gen_heavy_weight_names),
     )
     for name, gen in generators:
         data = gen(regular, bold)
