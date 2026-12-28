@@ -1627,8 +1627,10 @@ tests = [
   "ios/MegaPDFUITests/SaveACopyExportUITests.swift::testBothExportsPresentTheirSheetInOneSession",
   "ios/ui-test-lanes.txt::iphone/SaveACopyExportUITests",
   "ios/MegaPDFTests/StructureExportTests.swift::class",
+  "ios/MegaPDFTests/ScanSearchTests.swift::testExportReadsScansThroughTheCache",
+  "ios/MegaPDFTests/ScanSearchTests.swift::testARealScanIsReadByVisionIntoTheExport",
 ]
-note = "#589: iOS exports Markdown through the same single file exporter Save a copy uses, so the test that drives both in one session is cited by both cells \u2014 one exporter serving the wrong kind would send this result to the wrong completion, and the alert would read \"Saved\" rather than \"Exported\"."
+note = "#589: iOS exports Markdown through the same single file exporter Save a copy uses, so the test that drives both in one session is cited by both cells \u2014 one exporter serving the wrong kind would send this result to the wrong completion, and the alert would read \"Saved\" rather than \"Exported\". The offer to read scanned pages (#683) is tested through the model with a scripted recogniser (each answer, Stop, and Find's cache), once with Vision itself on a drawn page, and driven for real by MarkdownExportUITests."
 [feature.android]
 presence = "present"
 entry = "android/app/src/main/java/com/megapdf/android/ViewerScreen.kt::R.string.export_markdown"

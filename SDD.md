@@ -411,8 +411,11 @@ device's own text recognition before it writes the Markdown. What was read is qu
 that says so, and never enters contract 9: the block stays `PAGE_IMAGE`. The offer says how many
 pages there are, and reading is its default. Declining gives the bytes the export always gave.
 Stopping, or cancelling, writes nothing. A desktop with no recogniser (Linux, or Windows with no
-text-recognition language) asks nothing and says the pages were not read. The three desktops do
-this now; the phones follow under #683.
+text-recognition language) asks nothing and says the pages were not read. The desktops ask after
+the file is chosen, because their pickers cannot hold a control. The phones ask before the picker
+opens, in a sheet with a switch, so that everything which can be stopped or fail is done before
+the destination is opened. Pages that Find has already read are not read again. Windows, the
+Mac, Android and iOS all do this; Linux has no recogniser.
 
 **Phased delivery (design: the 2026-09-24 staged-design comment on #142).** F8 is one shared
 core capability — document structure inference — consumed by two things in turn: a

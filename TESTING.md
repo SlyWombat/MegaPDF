@@ -98,6 +98,11 @@ picker (#683): the switch **Read scanned pages** is on, and the text says how ma
 Stop, ends there with no picker and no file. Turn the phone while the sheet is up: it stays, with the
 switch as it was. Turn it while the picker is up: only one picker opens.
 
+On iOS it is the same offer, as a sheet with **Cancel** and **Export** (#683). **Export** with the switch
+on reads the pages under "Reading scanned pages…" with a page count and Stop, and then the export sheet
+opens; with it off the export sheet opens at once. **Cancel**, swiping the sheet down, or Stop ends there
+with no export sheet and no file. On an iPad, check the sheet and then the export sheet both appear.
+
 **Text** — click any text and type. Enter or clicking elsewhere applies; Esc cancels.
 Clearing all the text deletes it. Ctrl+Z / Ctrl+Y undo and redo everything.
 If you see a note about fonts, that's expected on some documents — check the result

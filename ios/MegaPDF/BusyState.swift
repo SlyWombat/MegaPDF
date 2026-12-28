@@ -26,6 +26,8 @@ enum BusyLabel: Equatable {
     case preparingToPrint
     /// Shrink for email (#593), counting pictures.
     case shrinking
+    /// Export as Markdown reading the scanned pages first (#683), counting pages.
+    case readingScans
 
     var text: String {
         switch self {
@@ -38,6 +40,7 @@ enum BusyLabel: Equatable {
         case .exportingText: return String(localized: "Exporting…")
         case .preparingToPrint: return String(localized: "Preparing to print…")
         case .shrinking: return String(localized: "Making a smaller copy…")
+        case .readingScans: return String(localized: "Reading scanned pages…")
         }
     }
 }
