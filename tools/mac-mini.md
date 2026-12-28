@@ -100,9 +100,9 @@ ssh mac-mini 'bash ~/Projects/MegaPDF/tools/mac-runner/service.sh uninstall'  # 
 
 `install` is also how a changed hook reaches the machine: the installed copy does
 not follow `git pull`, on purpose. Logs are in `~/Library/Logs/megapdf-runner/`
-(`runner.log`, `job-started.log`, `prune.log`); a weekly agent
+(`runner.log`, `job-started.log`, `job-completed.log`, `prune.log`); a weekly agent
 (`ca.electricrv.megapdf.actions-runner-logs`, Sundays 04:30) prunes the runner's
-`_diag` and rotates `runner.log` past 10 MB, because launchd rotates nothing.
+`_diag` and rotates each log past 10 MB, because launchd rotates nothing.
 
 Notes on how it is set up, and why each part is the way it is:
 
@@ -147,6 +147,18 @@ Notes on how it is set up, and why each part is the way it is:
   for the job and deleted by UDID when it ends, cancelled or not. That last one is
   deliberate and not optional — #569 was a flake caused entirely by state
   surviving between runs.
+- **Every job also ends with nothing left** (#935; the house rule from
+  house-network-ops#742, 2026-12-28: a job removes its own scratch, build output
+  and simulators when it ends). The runner's job-completed hook,
+  `tools/mac-runner/job-completed.sh`, installed beside the job-started one and
+  named by `ACTIONS_RUNNER_HOOK_JOB_COMPLETED`, runs after the post steps
+  (checkout, cache), so it can't take a file from under them. It empties the
+  checkout and `RUNNER_TEMP` (derived data, result bundles) and deletes any
+  `megapdf-ci-*` simulator a cancelled job left. It only empties folders strictly
+  inside `~/actions-runner/_work`, resolved through symlinks, and it never fails
+  the job: each job is a line in `job-completed.log` with what it freed or
+  refused. `tools/mac-runner/test-job-completed.sh` tests it, in CI
+  (`mac-runner-guard.yml`) and by hand against the installed copy.
 - **A LaunchAgent, `ca.electricrv.megapdf.actions-runner`, in `gui/502`.**
   `LimitLoadToSessionType Aqua`, so it runs only in the GUI login session, where
   CoreSimulator works; a LaunchDaemon has no such session. It runs the runner's

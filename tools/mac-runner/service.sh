@@ -53,8 +53,8 @@ install() {
   mkdir -p "$HOOKS" "$LOGS" "$AGENTS"
   # Copies, not links: a `git pull` or checkout in the clone must not change a running
   # security control. Re-run `install` to update them.
-  cp "$HERE/job-started.sh" "$HERE/prune-logs.sh" "$HOOKS/"
-  chmod 755 "$HOOKS/job-started.sh" "$HOOKS/prune-logs.sh"
+  cp "$HERE/job-started.sh" "$HERE/job-completed.sh" "$HERE/prune-logs.sh" "$HOOKS/"
+  chmod 755 "$HOOKS/job-started.sh" "$HOOKS/job-completed.sh" "$HOOKS/prune-logs.sh"
   # As the runner's own svc.sh does: the service host runs from the runner root.
   cp "$RUNNER/bin/runsvc.sh" "$RUNNER/runsvc.sh"
   chmod u+x "$RUNNER/runsvc.sh"
@@ -104,6 +104,8 @@ install() {
     <string>1</string>
     <key>ACTIONS_RUNNER_HOOK_JOB_STARTED</key>
     <string>$HOOKS/job-started.sh</string>
+    <key>ACTIONS_RUNNER_HOOK_JOB_COMPLETED</key>
+    <string>$HOOKS/job-completed.sh</string>
   </dict>
 </dict>
 </plist>
@@ -155,7 +157,7 @@ status() {
   echo "$LABEL:"; state "$LABEL"
   echo "$LOGLABEL:"; state "$LOGLABEL"
   # Neither log holds a credential.
-  for f in "$LOGS/runner.log" "$LOGS/job-started.log"; do
+  for f in "$LOGS/runner.log" "$LOGS/job-started.log" "$LOGS/job-completed.log"; do
     echo "--- tail $f"; [ -f "$f" ] && tail -n 5 "$f" || echo "(none yet)"
   done
 }
