@@ -32,7 +32,7 @@ walks through them. Documents open as **tabs** in one window on Windows, the Mac
 and Linux, and a PDF opened from the file manager joins the window you already have.
 
 Also on the command line: `megapdf-cli extract file.pdf` writes the text;
-`--format md` writes Markdown. It ships in every Linux package (on `PATH`), and
+`--format md` writes Markdown, and `--format layout` keeps table rows on one line. It ships in every Linux package (on `PATH`), and
 for Windows and macOS as a zip on the releases page (`windows-cli-v*`,
 `macos-cli-v*`) — not inside any store package.
 

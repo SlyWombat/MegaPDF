@@ -1,0 +1,21 @@
+Date         Description                                          Amount
+
+01 May       Opening balance                                      1,204.50
+02 May       Card payment, corner shop                              12.99
+03 May       Rent                                                  950.00
+04 May       Transfer to savings                                   200.00
+05 May       Note: address changed
+06 May       Salary                                               2,310.75
+07 May       Electricity and water for the                         148.20
+             months of March and April
+08 May       Library fine                                            0.75
+09 May       Train ticket                                           36.40
+10 May       Refund, train ticket                                   36.40
+11 May       Card payment, bakery                                    8.15
+12 May       Closing balance                                      2,195.16
+
+Questions? Ask at any branch.
+
+Account type 𝐀
+
+Keep this page for your records

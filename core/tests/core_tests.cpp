@@ -8609,6 +8609,77 @@ void test_write_text_goldens(const std::string& repo, const std::string& expecte
     for (const Case& c : cases) test_write_text_golden(c.name, c.path, expected_dir);
 }
 
+// #882: MEGAPDF_WRITE_LAYOUT. Columns are rounded from positions, so what is asserted beside the
+// golden is the promise itself: a row's date, description and amount are on one line.
+void test_write_layout(const std::string& repo, const std::string& fixtures, const std::string& expected_dir) {
+    auto layout = [](const std::string& path, megapdf_write_options opt, int* rc) {
+        Doc d(path);
+        TextSink sink;
+        *rc = d.doc == nullptr ? -99 : megapdf_write_text(d.doc, 0, megapdf_page_count(d.doc), MEGAPDF_WRITE_LAYOUT, &opt,
+                                                          write_to_text_sink, &sink, nullptr);
+        return sink.text;
+    };
+    int rc = 0;
+    for (const char* name : {"statement", "columns", "furniture", "mixed", "scan"}) {
+        const std::string text = layout(repo + "/structure/" + name + ".pdf", megapdf_write_options{}, &rc);
+        check(rc >= 0, std::string("write_layout ") + name + ": succeeds", std::to_string(rc));
+        const std::string path = expected_dir + "/" + name + ".layout.txt";
+        if (write_text_goldens()) { std::ofstream(path, std::ios::binary) << text; continue; }
+        std::ifstream in(path, std::ios::binary);
+        const std::string expected((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        check(in.good() && expected == text, std::string("write_layout ") + name + ": matches its golden", path);
+        bool trailing = false;
+        for (size_t i = 1; i < text.size(); i++) trailing = trailing || (text[i] == '\n' && text[i - 1] == ' ');
+        check(!trailing, std::string("write_layout ") + name + ": no line ends in a space");
+    }
+
+    const std::string text = layout(repo + "/structure/statement.pdf", megapdf_write_options{}, &rc);
+    auto line_with = [&](const std::string& what) {
+        const size_t at = text.find(what);
+        if (at == std::string::npos) return std::string();
+        const size_t from = text.rfind('\n', at);
+        const size_t start = from == std::string::npos ? 0 : from + 1;
+        return text.substr(start, text.find('\n', at) - start);
+    };
+    const char* rows[][3] = {{"Date", "Description", "Amount"}, {"01 May", "Opening balance", "1,204.50"},
+        {"02 May", "Card payment, corner shop", "12.99"}, {"03 May", "Rent", "950.00"},
+        {"04 May", "Transfer to savings", "200.00"}, {"06 May", "Salary", "2,310.75"},
+        {"07 May", "Electricity and water for the", "148.20"}, {"08 May", "Library fine", "0.75"},
+        {"09 May", "Train ticket", "36.40"}, {"10 May", "Refund, train ticket", "36.40"},
+        {"11 May", "Card payment, bakery", "8.15"}, {"12 May", "Closing balance", "2,195.16"}};
+    for (const auto& row : rows) {
+        const std::string line = line_with(row[0]);
+        const size_t what = line.find(row[1]), amount = line.rfind(row[2]);
+        check(line.rfind(row[0], 0) == 0 && what != std::string::npos && amount != std::string::npos && amount > what,
+              std::string("write_layout statement: one line for ") + row[0], line);
+    }
+    check(line_with("05 May").find("address changed") != std::string::npos, "write_layout statement: a row without an amount");
+    check(text.find("\nKeep this page for your records\n") != std::string::npos, "write_layout statement: the vertical note is one line");
+
+    check(line_with("Account type").find(" \xF0\x9D\x90\x80") != std::string::npos,
+          "write_layout statement: a character outside the basic plane is one character", line_with("Account type"));
+
+    megapdf_write_options opt{};
+    opt.fields = MEGAPDF_WRITE_FIELDS_NONE;
+    const std::string form = fixtures + "/forms.pdf";
+    const std::string without = layout(form, opt, &rc);
+    opt.fields = MEGAPDF_WRITE_FIELDS_ALL;
+    const std::string with = layout(form, opt, &rc);
+    check(rc >= 0 && with.size() > without.size() && with.find("[ ] ") != std::string::npos &&
+              without.find("[ ] ") == std::string::npos,
+          "write_layout form: fields follow the option", with);
+
+    megapdf_cancel* stop = megapdf_cancel_new();
+    megapdf_cancel_raise(stop);
+    Doc d(form);
+    TextSink sink;
+    check(megapdf_write_text(d.doc, 0, 1, MEGAPDF_WRITE_LAYOUT, nullptr, write_to_text_sink, &sink, stop) ==
+              MEGAPDF_ERR_CANCELLED && sink.text.empty(), "write_layout: a stop writes nothing");
+    megapdf_cancel_free(stop);
+    check(megapdf_write_text(d.doc, 5000, 1, MEGAPDF_WRITE_LAYOUT, nullptr, write_to_text_sink, &sink, nullptr) ==
+              MEGAPDF_ERR_ARGUMENT, "write_layout: a page that is not there is refused");
+}
+
 // #837: a page number that only its counting gives away is furniture, tagged or not, and a sentence
 // that runs over the page end is one paragraph unless something is printed between the pages.
 void test_page_numbers_and_page_ends(const std::string& repo) {
@@ -11231,6 +11302,7 @@ int main(int argc, char** argv) {
     test_structure_tiny_font_size(std::string(MEGAPDF_REPO_FIXTURES));
     test_structure_tagged_mutations(std::string(MEGAPDF_REPO_FIXTURES));
     test_write_text_goldens(std::string(MEGAPDF_REPO_FIXTURES), argv[4]);
+    test_write_layout(std::string(MEGAPDF_REPO_FIXTURES), argv[1], argv[4]);
     test_page_numbers_and_page_ends(std::string(MEGAPDF_REPO_FIXTURES));
     test_write_text_nonembedded_fonts(argv[1], argv[4]);
     test_write_text_findability(argv[2]);

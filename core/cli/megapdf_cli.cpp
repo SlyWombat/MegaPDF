@@ -71,7 +71,9 @@ void PrintUsage(std::FILE* out) {
     std::fprintf(out,
         "usage: megapdf-cli extract <file.pdf> [options]\n"
         "\n"
-        "  --format txt|md            output format (default txt)\n"
+        "  --format txt|md|layout     output format (default txt); layout keeps the words of a line\n"
+        "                             and the gaps between them, for tables. Not with --keep-lines\n"
+        "                             or --heuristic\n"
         "  --pages <ranges>           1-based, e.g. \"1-3,7,9-\" (an open end means the last page);\n"
         "                             default: every page\n"
         "  --out <path>               write to <path> instead of stdout (atomic: a sibling temp\n"
@@ -447,6 +449,12 @@ int RunExtract(int argc, char** argv) {
     int format_value = MEGAPDF_WRITE_TEXT;
     if (format == "md") {
         format_value = MEGAPDF_WRITE_MARKDOWN;
+    } else if (format == "layout") {
+        if (opt.keep_lines || opt.heuristic_only) {
+            std::fprintf(stderr, "--format layout cannot be used with %s\n", opt.keep_lines ? "--keep-lines" : "--heuristic");
+            return 1;
+        }
+        format_value = MEGAPDF_WRITE_LAYOUT;
     } else if (format != "txt") {
         std::fprintf(stderr, "unknown --format: %s\n", format.c_str());
         return 1;

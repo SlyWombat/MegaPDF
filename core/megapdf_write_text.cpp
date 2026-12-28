@@ -898,6 +898,131 @@ const std::vector<megapdf_recognised::Line>* RecognisedLines(const megapdf_recog
     return it == recognised->pages.end() || it->second.empty() ? nullptr : &it->second;
 }
 
+// ---------------------------------------------------------------------------
+// MEGAPDF_WRITE_LAYOUT (#882)
+// ---------------------------------------------------------------------------
+
+constexpr size_t kLayoutMaxColumns = 1000;       // no padding past this: a page can be any width
+constexpr double kLayoutBlankLinePitch = 1.5;    // a gap over this many median row pitches is a blank line
+
+// PDFium gives a character outside the basic plane as two characters, one for each half.
+std::vector<unsigned int> JoinSurrogates(const std::vector<unsigned int>& text) {
+    std::vector<unsigned int> out;
+    out.reserve(text.size());
+    for (unsigned int cp : text) {
+        if (cp >= 0xDC00 && cp <= 0xDFFF && !out.empty() && out.back() >= 0xD800 && out.back() <= 0xDBFF) {
+            out.back() = 0x10000 + ((out.back() - 0xD800) << 10) + (cp - 0xDC00);
+        } else {
+            out.push_back(cp);
+        }
+    }
+    return out;
+}
+
+// One page: every row on a line, each word at its own column.
+std::string LayoutPage(const megapdf_internal::RowLayout& layout, const std::vector<FieldInfo>& fields) {
+    double page_left = 0;
+    bool any = false;
+    std::vector<double> pitches;
+    for (size_t i = 0; i < layout.rows.size(); i++) {
+        for (const auto& item : layout.rows[i].items) {
+            page_left = any ? (std::min)(page_left, item.left) : item.left;
+            any = true;
+        }
+        if (i > 0) pitches.push_back(layout.rows[i - 1].centre - layout.rows[i].centre);
+    }
+    std::vector<double> sorted = pitches;
+    std::sort(sorted.begin(), sorted.end());
+    const double pitch = sorted.empty() ? 0 : sorted[sorted.size() / 2];
+
+    std::string out;
+    for (size_t i = 0; i < layout.rows.size(); i++) {
+        if (i > 0 && pitches[i - 1] > kLayoutBlankLinePitch * pitch) out += "\n";
+        size_t column = 0;
+        bool first = true;
+        for (const auto& item : layout.rows[i].items) {
+            std::vector<unsigned int> text = JoinSurrogates(item.text);
+            if (item.is_field) {   // written as MEGAPDF_WRITE_TEXT writes it, on one line
+                const FieldInfo* fi = FindField(fields, item.field_bounds);
+                const auto name = DecodeUtf16(item.field_name), value = DecodeUtf16(item.field_value);
+                if (fi != nullptr && (fi->kind == MEGAPDF_FIELD_CHECKBOX || fi->kind == MEGAPDF_FIELD_RADIO)) {
+                    text = {'[', fi->is_checked ? static_cast<unsigned int>('x') : static_cast<unsigned int>(' '), ']', ' '};
+                    text.insert(text.end(), name.begin(), name.end());
+                } else {
+                    text = name;
+                    text.push_back(':');
+                    text.push_back(' ');
+                    text.insert(text.end(), value.begin(), value.end());
+                }
+                for (unsigned int& cp : text) if (cp < 0x20) cp = ' ';
+                while (!text.empty() && text.back() == ' ') text.pop_back();
+            }
+            if (text.empty()) continue;
+            size_t spaces = first ? 0 : (item.wide_gap ? 2 : 1);
+            const double at = std::round((item.left - page_left) / layout.cell);
+            if (!item.same_phrase && at <= static_cast<double>(kLayoutMaxColumns) && at > static_cast<double>(column + spaces)) {
+                spaces = static_cast<size_t>(at) - column;
+            }
+            out.append(spaces, ' ');
+            for (unsigned int cp : text) AppendUtf8(&out, cp);
+            column += spaces + text.size();
+            first = false;
+        }
+        out += "\n";
+    }
+    if (!layout.rotated.empty() && !out.empty()) out += "\n";
+    for (const auto& line : layout.rotated) {
+        for (unsigned int cp : JoinSurrogates(line)) AppendUtf8(&out, cp);
+        out += "\n";
+    }
+    return out;
+}
+
+// The whole range into `out`. Returns the number of pages with text, or a negative megapdf_status.
+int WriteLayout(megapdf_document* document, int first_page, int page_count, const megapdf_write_options& opt,
+                const megapdf_recognised* recognised, std::vector<int>* pages_to_read, std::string* out,
+                const megapdf_cancel* cancel) {
+    std::lock_guard<std::recursive_mutex> guard(megapdf_internal::Lock());
+    const int total = megapdf_page_count(document);
+    if (first_page < 0 || first_page >= total || page_count > total - first_page) return MEGAPDF_ERR_ARGUMENT;
+    int pages_with_text = 0;
+    for (int page_index = first_page; page_index < first_page + page_count; page_index++) {
+        if (IsCancelled(cancel)) return MEGAPDF_ERR_CANCELLED;
+        megapdf_page* page = megapdf_load_page(document, page_index);
+        if (page == nullptr) return MEGAPDF_ERR_ARGUMENT;
+        megapdf_internal::RowLayout layout;
+        try {
+            megapdf_internal::BuildRowLayout(page, opt.fields != MEGAPDF_WRITE_FIELDS_NONE,
+                                             opt.fields == MEGAPDF_WRITE_FIELDS_ALL, &layout);
+        } catch (const std::bad_alloc&) {
+            megapdf_close_page(page);
+            return MEGAPDF_ERR_MEMORY;
+        }
+        megapdf_close_page(page);
+
+        if (page_index > first_page) AppendPageSeparatorText(out, opt.page_break, page_index + 1);
+        if (layout.has_text) {
+            bool has_field = false;
+            for (const auto& row : layout.rows) for (const auto& item : row.items) has_field = has_field || item.is_field;
+            *out += LayoutPage(layout, has_field ? LoadFieldInfos(document, page_index) : std::vector<FieldInfo>());
+            pages_with_text++;
+            continue;
+        }
+        const std::vector<megapdf_recognised::Line>* read = RecognisedLines(recognised, page_index);
+        if (layout.image.count >= 1 && read != nullptr) {
+            *out += RecognisedPage(page_index, *read, /*is_markdown=*/false, /*keep_lines=*/true);
+        } else {
+            megapdf_block b{};
+            b.page = page_index;
+            b.bounds = megapdf_rect{0, 0, layout.width, layout.height};
+            *out += PageImageNote(b, layout.image);
+            if (layout.image.count >= 1) pages_to_read->push_back(page_index);
+        }
+        *out += "\n";
+    }
+    return pages_with_text;
+}
+
 }  // namespace
 
 extern "C" {
@@ -945,7 +1070,7 @@ MEGAPDF_API int megapdf_write_text_recognised(megapdf_document* document, int fi
     if (out_pages_to_read_count != nullptr) *out_pages_to_read_count = 0;
     std::vector<int> pages_to_read;
     if (document == nullptr || write == nullptr || page_count <= 0 ||
-        (format != MEGAPDF_WRITE_TEXT && format != MEGAPDF_WRITE_MARKDOWN)) {
+        (format != MEGAPDF_WRITE_TEXT && format != MEGAPDF_WRITE_MARKDOWN && format != MEGAPDF_WRITE_LAYOUT)) {
         return MEGAPDF_ERR_ARGUMENT;
     }
     const bool is_markdown = format == MEGAPDF_WRITE_MARKDOWN;
@@ -956,6 +1081,25 @@ MEGAPDF_API int megapdf_write_text_recognised(megapdf_document* document, int fi
         return MEGAPDF_ERR_ARGUMENT;
     }
     const bool keep_lines = opt.keep_lines != 0;
+
+    // One way out for every format: what was not read, then the text in one write.
+    auto deliver = [&](const std::string& text, int result) -> int {
+        if (out_pages_to_read_count != nullptr) *out_pages_to_read_count = pages_to_read.size();
+        if (out_pages_to_read != nullptr) {
+            for (size_t i = 0; i < pages_to_read.size() && i < capacity; i++) out_pages_to_read[i] = pages_to_read[i];
+        }
+        if (!text.empty() && !write(context, text.data(), text.size())) {
+            SetLastError(0, "the write callback aborted the extraction");
+            return MEGAPDF_ERR_PDFIUM;
+        }
+        return result;
+    };
+
+    if (format == MEGAPDF_WRITE_LAYOUT) {
+        std::string text;
+        const int result = WriteLayout(document, first_page, page_count, opt, recognised, &pages_to_read, &text, cancel);
+        return result < 0 ? result : deliver(text, result);
+    }
 
     unsigned int structure_flags = MEGAPDF_STRUCTURE_DEFAULT;
     if (opt.heuristic_only) structure_flags |= MEGAPDF_STRUCTURE_HEURISTIC_ONLY;
@@ -1214,17 +1358,7 @@ MEGAPDF_API int megapdf_write_text_recognised(megapdf_document* document, int fi
     megapdf_structure_free(s);
 
     if (cancelled) return MEGAPDF_ERR_CANCELLED;
-
-    if (out_pages_to_read_count != nullptr) *out_pages_to_read_count = pages_to_read.size();
-    if (out_pages_to_read != nullptr) {
-        for (size_t i = 0; i < pages_to_read.size() && i < capacity; i++) out_pages_to_read[i] = pages_to_read[i];
-    }
-
-    if (!out.empty() && !write(context, out.data(), out.size())) {
-        SetLastError(0, "the write callback aborted the extraction");
-        return MEGAPDF_ERR_PDFIUM;
-    }
-    return pages_with_text;
+    return deliver(out, pages_with_text);
 }
 
 }  // extern "C"

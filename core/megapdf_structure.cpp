@@ -195,6 +195,7 @@ constexpr size_t kPageNumberMaxWords = 3;                      // ...in a first 
 constexpr size_t kBracketColumnMin = 3;                        // #843: this many lone ")" in a column are a border...
 constexpr double kBracketColumnEdgeEm = 0.5;                   // ...at one left edge...
 constexpr double kBracketColumnStepEm = 3.0;                   // ...no further apart than this.
+constexpr double kLayoutPhraseGapEm = 1.0;                     // #882: up to this, a gap is a word space, stretched or not.
 constexpr size_t kSignatureRuleMin = 5;                        // #843: underscores that make a line to sign on...
 constexpr double kSignatureRuleEm = 2.5;                       // ...and how far under it the name may stand.
 
@@ -1247,16 +1248,10 @@ bool IsTabbedMarker(const std::vector<unsigned int>& cps) {
 
 // design §1.2 "Lines": the same rule BuildLines uses (megapdf_core.h:292-295), reused here at
 // word granularity so the two policies never drift apart: words whose vertical centres are
-// within half the taller word's height share a baseline cluster; the cluster then splits
-// wherever the horizontal gap between consecutive (left-to-right) words exceeds twice the
-// larger of the two font sizes — the column/page-number-gutter split BuildLines also makes.
-//
-// #836: with `chars`, a list marker standing alone keeps its text across a tab of up to
-// kMarkerTabMaxEm. A half-inch hanging indent at 12 pt leaves about 27 pt after "4.", over the
-// split, and a marker on a line of its own is then read after its first line, or as a column of
-// markers ahead of all their text.
-std::vector<Line> BuildLines(const std::vector<Word>& words, const std::vector<Char>* chars = nullptr) {
-    std::vector<Line> lines;
+// within half the taller word's height share a baseline cluster. Each row is indices into
+// `words`, left to right; the rows come in the order of their first words.
+std::vector<std::vector<size_t>> GroupRows(const std::vector<Word>& words) {
+    std::vector<std::vector<size_t>> rows;
     std::vector<bool> used(words.size(), false);
     for (size_t i = 0; i < words.size(); i++) {
         if (used[i]) continue;
@@ -1271,6 +1266,29 @@ std::vector<Line> BuildLines(const std::vector<Word>& words, const std::vector<C
             }
         }
         std::stable_sort(members.begin(), members.end(), [&](size_t a, size_t b) { return words[a].l < words[b].l; });
+        rows.push_back(std::move(members));
+    }
+    return rows;
+}
+
+// Whether a row breaks into two lines between `prev` and `next`: the gap exceeds twice the larger of
+// the two font sizes — the column/page-number-gutter split BuildLines also makes.
+//
+// #836: with `chars`, a list marker standing alone keeps its text across a tab of up to
+// kMarkerTabMaxEm. A half-inch hanging indent at 12 pt leaves about 27 pt after "4.", over the
+// split, and a marker on a line of its own is then read after its first line, or as a column of
+// markers ahead of all their text.
+bool RowSplitsBetween(const Word& prev, const Word& next, bool prev_starts_line, const std::vector<Char>* chars) {
+    const double gap = next.l - prev.r;
+    const double bigger = (std::max)(prev.font_size, next.font_size);
+    if (gap <= bigger * kLineSplitFontSizeFactor) return false;
+    return !(gap <= bigger * kMarkerTabMaxEm && prev_starts_line && chars != nullptr &&
+             IsTabbedMarker(WordCodepoints(*chars, prev)));
+}
+
+std::vector<Line> BuildLines(const std::vector<Word>& words, const std::vector<Char>* chars = nullptr) {
+    std::vector<Line> lines;
+    for (const std::vector<size_t>& members : GroupRows(words)) {
         std::vector<size_t> current{members[0]};
         auto flush = [&]() {
             Line line;
@@ -1287,13 +1305,7 @@ std::vector<Line> BuildLines(const std::vector<Word>& words, const std::vector<C
             lines.push_back(std::move(line));
         };
         for (size_t k = 1; k < members.size(); k++) {
-            const auto& prev = words[current.back()];
-            const auto& next = words[members[k]];
-            const double gap = next.l - prev.r;
-            const double bigger = (std::max)(prev.font_size, next.font_size);
-            const bool marker_tab = gap <= bigger * kMarkerTabMaxEm && current.size() == 1 && chars != nullptr &&
-                                    IsTabbedMarker(WordCodepoints(*chars, prev));
-            if (gap > bigger * kLineSplitFontSizeFactor && !marker_tab) {
+            if (RowSplitsBetween(words[current.back()], words[members[k]], current.size() == 1, chars)) {
                 flush();
                 current.clear();
             }
@@ -4006,6 +4018,115 @@ bool BuildSelectionLayout(const megapdf_page* page, SelectionLayout* out) {
         return true;
     } catch (const std::bad_alloc&) {
         return false;
+    }
+}
+
+// #882: the page as rows of positioned words. Nothing is ordered, split into columns or set aside:
+// where a word stands is the whole answer.
+void BuildRowLayout(const megapdf_page* page, bool with_fields, bool all_fields, RowLayout* out) {
+    PageWork pw;
+    ReadChars(page, &pw);
+    out->width = pw.frame.w;
+    out->height = pw.frame.h;
+    std::vector<int> normal_idx, rotated_idx;
+    std::vector<double> advances;
+    for (size_t ci = 0; ci < pw.chars.size(); ci++) {
+        const Char& c = pw.chars[ci];
+        (c.rotated ? rotated_idx : normal_idx).push_back(static_cast<int>(ci));
+        const double advance = std::fabs(c.loose_r - c.loose_l);
+        if (!c.rotated && advance > 0) advances.push_back(advance);
+    }
+    pw.words = BuildWords(pw.chars, normal_idx);
+    pw.leftover_words = BuildWords(pw.chars, rotated_idx);
+    out->has_text = !pw.words.empty() || !pw.leftover_words.empty();
+    if (!out->has_text) {
+        out->image = SummarisePageImages(page, pw.frame);
+        return;
+    }
+    if (!advances.empty()) {
+        std::nth_element(advances.begin(), advances.begin() + static_cast<std::ptrdiff_t>(advances.size() / 2), advances.end());
+        out->cell = advances[advances.size() / 2];
+    }
+
+    for (const std::vector<size_t>& members : GroupRows(pw.words)) {
+        LayoutRow row;
+        double sum = 0;
+        for (size_t k = 0; k < members.size(); k++) {
+            const Word& w = pw.words[members[k]];
+            LayoutItem item;
+            item.left = w.l;
+            item.text = WordCodepoints(pw.chars, w);
+            if (k > 0) {
+                const Word& before = pw.words[members[k - 1]];
+                item.wide_gap = RowSplitsBetween(before, w, k == 1, &pw.chars);
+                item.same_phrase = w.l - before.r <= kLayoutPhraseGapEm * Em((std::max)(before.font_size, w.font_size));
+            }
+            row.items.push_back(std::move(item));
+            row.height = (std::max)(row.height, WordHeight(w));
+            sum += WordCentre(w);
+        }
+        row.centre = sum / static_cast<double>(members.size());
+        out->rows.push_back(std::move(row));
+    }
+
+    // A field goes on the row it is level with, or on one of its own. It never groups rows: a box for
+    // several lines of text is as tall as all of them.
+    if (with_fields) {
+        for (const BlockImpl& field : BuildFields(page, 0, all_fields ? MEGAPDF_STRUCTURE_ALL_FIELDS : 0u, pw.frame)) {
+            const megapdf_rect& box = field.info.bounds;
+            const double centre = (box.top + box.bottom) / 2.0;
+            LayoutItem item;
+            item.left = box.left;
+            item.wide_gap = true;
+            item.is_field = true;
+            item.field_bounds = ToReportedRect(pw.frame, box);
+            item.field_name = field.marker;
+            item.field_value = field.text;
+            LayoutRow* level = nullptr;
+            for (LayoutRow& row : out->rows) {
+                const double off = std::fabs(row.centre - centre);
+                if (off <= row.height * kLineCentreOverlapFactor &&
+                    (level == nullptr || off < std::fabs(level->centre - centre))) {
+                    level = &row;
+                }
+            }
+            if (level == nullptr) {
+                LayoutRow row;
+                row.centre = centre;
+                row.height = (std::min)(box.top - box.bottom, 2.0 * out->cell);
+                out->rows.push_back(std::move(row));
+                level = &out->rows.back();
+            }
+            auto at = std::upper_bound(level->items.begin(), level->items.end(), item.left,
+                                       [](double left, const LayoutItem& other) { return left < other.left; });
+            if (at != level->items.end()) {
+                at->wide_gap = true;
+                at->same_phrase = false;
+            }
+            level->items.insert(at, std::move(item));
+        }
+    }
+    std::stable_sort(out->rows.begin(), out->rows.end(),
+                     [](const LayoutRow& a, const LayoutRow& b) { return a.centre > b.centre; });
+
+    // Text that does not read along the rows: one line for each run of words that follow each other,
+    // in the order the document draws them.
+    const Word* prev = nullptr;
+    for (const Word& w : pw.leftover_words) {
+        bool follows = false;
+        if (prev != nullptr) {
+            const double reach = kLineSplitFontSizeFactor * Em((std::max)(prev->font_size, w.font_size));
+            const double gap_x = (std::max)(w.l - prev->r, prev->l - w.r), gap_y = (std::max)(w.b - prev->t, prev->b - w.t);
+            const double thin_x = (std::min)(w.r - w.l, prev->r - prev->l), thin_y = (std::min)(w.t - w.b, prev->t - prev->b);
+            follows = (-gap_x >= thin_x / 2 && gap_y >= 0 && gap_y <= reach) ||
+                      (-gap_y >= thin_y / 2 && gap_x >= 0 && gap_x <= reach);
+        }
+        if (!follows) out->rotated.emplace_back();
+        std::vector<unsigned int>& line = out->rotated.back();
+        if (!line.empty()) line.push_back(' ');
+        const auto cps = WordCodepoints(pw.chars, w);
+        line.insert(line.end(), cps.begin(), cps.end());
+        prev = &w;
     }
 }
 

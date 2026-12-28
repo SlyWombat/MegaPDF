@@ -401,7 +401,7 @@ not reopen §1.4's non-goals: **no OCR** (a scanned page still has no text layer
 so — one `PAGE_IMAGE` block, never a guess); **no untagged-table extraction in v1** (the
 cells come out as text but not as a table: with up to three column gaps the columns are read
 one after the other, and only a page with more gaps than that falls back to row-by-row order;
-a tagged table does give real rows; #882 adds a layout format that keeps rows together); **no image-file output**
+a tagged table does give real rows, and `--format layout` keeps rows together, #882); **no image-file output**
 (a figure's bounds and object index are enough to render it through the existing image
 contract, but writing files is deferred). MegaPDF still does not create, assemble, merge or
 split PDFs (§1.4) — F8 only reads one that is already open.
@@ -477,16 +477,10 @@ follow in the issues #142 tracks, with no change to this section.
     The word has to stand on its own in the font's name: `Arial-Black` is a weight, `Blackadder` is
     not. Text under a picture of the whole page, or not drawn at all, is a scan's recognised text; its
     font is a guess, so the name does not count there.
-
-#### Planned for 2.6 (decided 2026-12-27, **not built yet**)
-
-What the export will promise once these issues close. Move each line into the behaviour above, and
-delete it here, in the PR that ships it. Design and measurements are on the issues; the order is in
-[`docs/release-plans/2.6-implementation-guide.md`](docs/release-plans/2.6-implementation-guide.md).
-
-- **`megapdf-cli extract --format layout`** keeps the words of one baseline on one line, with the
-  column gaps. Multi-column text comes out interleaved in this mode, so it is never the default
-  (#882).
+14. **`megapdf-cli extract --format layout` shows the page as it looks** (#882). Words on one baseline
+    are one line, and what follows a gap of over 1 em stands at its own column, a column being the
+    page's median character width. It is for tables without tags. Newspaper columns come out mixed
+    line by line, so it is never the default, and no app offers it.
 
 #### Acceptance criteria (this phase)
 
