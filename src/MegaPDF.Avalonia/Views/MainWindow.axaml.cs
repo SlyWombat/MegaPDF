@@ -2915,6 +2915,14 @@ public partial class MainWindow : Window
         return dialog;
     }
 
+    /// <summary>The question a Markdown export puts when some pages are scans (#683).</summary>
+    private async Task<ReadScansAnswer> AskReadScansAsync(int scannedPages)
+    {
+        var dialog = new ReadScansWindow(scannedPages);
+        await dialog.ShowDialog(this);
+        return dialog.Answer;
+    }
+
     private async Task<bool> SaveAsync()
     {
         if (Active is not { } vm)
@@ -3024,7 +3032,7 @@ public partial class MainWindow : Window
                 // a future Save writes, and ExportMarkdownAsync itself never touches
                 // IsDirty/DocumentPath/DocumentName (#386) — a .md is not the document's
                 // home the way a saved-as .pdf becomes one just below.
-                await vm.ExportMarkdownAsync(async () => await file.OpenWriteAsync());
+                await vm.ExportMarkdownAsync(async () => await file.OpenWriteAsync(), AskReadScansAsync);
             }
             catch (Exception ex)
             {

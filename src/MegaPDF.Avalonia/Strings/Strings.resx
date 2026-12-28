@@ -552,6 +552,34 @@
     <value>Exported {0}.</value>
     <comment>#386, Markdown export completion — deliberately not "Saved {0}."</comment>
   </data>
+  <data name="ExportedScansNotRead" xml:space="preserve">
+    <value>Exported {0}. Its scanned pages weren't read: this computer has no text recognition.</value>
+    <comment>#683. {0} = file name. The status line after an export on a machine with no recogniser</comment>
+  </data>
+  <data name="ReadScansTitle" xml:space="preserve">
+    <value>Read the scanned pages?</value>
+    <comment>#683. Dialog title, asked after the file is chosen</comment>
+  </data>
+  <data name="ReadScansBodyOne" xml:space="preserve">
+    <value>One page of this document is a scanned image with no text. MegaPDF can read it with this computer's text recognition and put the text in the export. Reading takes about a second, and the text may contain mistakes.</value>
+    <comment>#683. The dialog when exactly one page is a scan</comment>
+  </data>
+  <data name="ReadScansBodyMany" xml:space="preserve">
+    <value>{0} pages of this document are scanned images with no text. MegaPDF can read them with this computer's text recognition and put the text in the export. Reading takes about a second a page, and the text may contain mistakes.</value>
+    <comment>#683. {0} = how many pages, never 0 or 1</comment>
+  </data>
+  <data name="ReadScansRead" xml:space="preserve">
+    <value>Read and export</value>
+    <comment>#683. Button, the default</comment>
+  </data>
+  <data name="ReadScansWithoutReading" xml:space="preserve">
+    <value>Export without reading</value>
+    <comment>#683. Button</comment>
+  </data>
+  <data name="BusyReadingScans" xml:space="preserve">
+    <value>Reading scanned pages…</value>
+    <comment>#683. The busy strip while pages are read</comment>
+  </data>
   <data name="CouldNotExport" xml:space="preserve">
     <value>Could not export.</value>
     <comment>#386, Markdown export failure. Technical detail follows; deliberately not "Could not save."</comment>

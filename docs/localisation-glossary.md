@@ -305,6 +305,12 @@ established French for the cryptographic sense.
 | {name} - edited | {name} - modifié | suggested file name |
 | {name} - smaller | {name} - réduit | suggested file name |
 | Scanned image | Image numérisée | |
+| scanned page | page numérisée | (#683) |
+| text recognition | reconnaissance de texte | (#683) |
+| Read the scanned pages? | Lire les pages numérisées? | (#683) |
+| Read and export | Lire et exporter | button (#683) |
+| Export without reading | Exporter sans lire | button (#683) |
+| Reading scanned pages… | Lecture des pages numérisées… | (#683) |
 | Esc cancels | Échap pour annuler | |
 | Update | Mettre à jour | |
 | Restart now | Redémarrer maintenant | |

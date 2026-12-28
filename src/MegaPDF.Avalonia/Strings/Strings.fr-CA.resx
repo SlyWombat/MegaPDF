@@ -550,6 +550,34 @@
     <value>{0} exporté.</value>
     <comment>#386, Markdown export completion — deliberately not "Saved {0}."</comment>
   </data>
+  <data name="ExportedScansNotRead" xml:space="preserve">
+    <value>{0} exporté. Ses pages numérisées n'ont pas été lues : cet ordinateur n'a pas de reconnaissance de texte.</value>
+    <comment>FR-REVIEW #683 — new, not yet read by the reviewer. {0} = file name. The status line after an export on a machine with no recogniser</comment>
+  </data>
+  <data name="ReadScansTitle" xml:space="preserve">
+    <value>Lire les pages numérisées?</value>
+    <comment>FR-REVIEW #683 — new, not yet read by the reviewer. Dialog title, asked after the file is chosen</comment>
+  </data>
+  <data name="ReadScansBodyOne" xml:space="preserve">
+    <value>Une page de ce document est une image numérisée sans texte. MegaPDF peut la lire avec la reconnaissance de texte de cet ordinateur et en mettre le texte dans l'exportation. La lecture prend environ une seconde, et le texte peut contenir des erreurs.</value>
+    <comment>FR-REVIEW #683 — new, not yet read by the reviewer. The dialog when exactly one page is a scan</comment>
+  </data>
+  <data name="ReadScansBodyMany" xml:space="preserve">
+    <value>{0} pages de ce document sont des images numérisées sans texte. MegaPDF peut les lire avec la reconnaissance de texte de cet ordinateur et en mettre le texte dans l'exportation. La lecture prend environ une seconde par page, et le texte peut contenir des erreurs.</value>
+    <comment>FR-REVIEW #683 — new, not yet read by the reviewer. {0} = how many pages, never 0 or 1</comment>
+  </data>
+  <data name="ReadScansRead" xml:space="preserve">
+    <value>Lire et exporter</value>
+    <comment>FR-REVIEW #683 — new, not yet read by the reviewer. Button, the default</comment>
+  </data>
+  <data name="ReadScansWithoutReading" xml:space="preserve">
+    <value>Exporter sans lire</value>
+    <comment>FR-REVIEW #683 — new, not yet read by the reviewer. Button</comment>
+  </data>
+  <data name="BusyReadingScans" xml:space="preserve">
+    <value>Lecture des pages numérisées…</value>
+    <comment>FR-REVIEW #683 — new, not yet read by the reviewer. The busy strip while pages are read</comment>
+  </data>
   <data name="CouldNotExport" xml:space="preserve">
     <value>Impossible d'exporter.</value>
     <comment>#386, Markdown export failure. Technical detail follows; deliberately not "Could not save."</comment>

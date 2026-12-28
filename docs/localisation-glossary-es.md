@@ -320,6 +320,12 @@ refers to the same row in the French file.
 | {name} - edited | {name} - editado |  |
 | {name} - smaller | {name} - reducido |  |
 | Scanned image | Imagen escaneada |  |
+| scanned page | página escaneada | #683 |
+| text recognition | reconocimiento de texto | #683 |
+| Read the scanned pages? | ¿Leer las páginas escaneadas? | #683 |
+| Read and export | Leer y exportar | #683, botón |
+| Export without reading | Exportar sin leer | #683, botón |
+| Reading scanned pages… | Leyendo las páginas escaneadas… | #683 |
 | Esc cancels | Esc cancela |  |
 | Update | Actualizar |  |
 | Restart now | Reiniciar ahora |  |

@@ -3292,24 +3292,41 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
     /// (an out-of-range page, or the engine failing to write) must never open, and so never
     /// touch, whatever file they picked (the same ordering <see cref="SaveCoreAsync"/> uses, for
     /// the same reason).
+    ///
+    /// Pages that are only a scanned picture are offered for reading first (#683):
+    /// <paramref name="askReadScans"/> is given how many there are. Declined, the bytes are what they
+    /// always were. Stop and Cancel export nothing, and the destination is not opened. With no
+    /// recogniser nothing is asked, and the status line says the pages were not read.
     /// </summary>
-    public async Task<bool> ExportMarkdownAsync(Func<Task<Stream>> openDestination)
+    public async Task<bool> ExportMarkdownAsync(Func<Task<Stream>> openDestination,
+                                                Func<int, Task<ReadScansAnswer>>? askReadScans = null)
     {
         if (_document is not { } document || Busy.IsBusy)
             return false;
 
-        using var busy = Busy.Begin(Strings.BusyExporting);
-        MemoryStream built;
+        MarkdownWithScans built;
+        var scanner = _scanSearcher;
         try
         {
-            built = await OffUiThread(() =>
+            built = await BuildMarkdownAsync(document, null);
+            if (built.UnreadScannedPages.Count > 0 && scanner is not null && askReadScans is not null)
             {
-                FailExportForTest?.Invoke();
-                var ms = new MemoryStream();
-                document.WriteMarkdown(ms);
-                ms.Position = 0;
-                return ms;
-            });
+                var answer = await askReadScans(built.UnreadScannedPages.Count);
+                if (answer == ReadScansAnswer.Cancel || !ReferenceEquals(document, _document) || Busy.IsBusy)
+                    return false;
+                if (answer == ReadScansAnswer.Read)
+                {
+                    var read = await ReadScansAsync(scanner, built.UnreadScannedPages);
+                    if (!ReferenceEquals(document, _document))
+                        return false;
+                    if (read is null)
+                    {
+                        Status = Strings.WorkStopped;
+                        return false;
+                    }
+                    built = await BuildMarkdownAsync(document, read);
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -3317,7 +3334,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
             return false;
         }
 
-        using (built)
+        using (Busy.Begin(Strings.BusyExporting))
         {
             Stream destination;
             try
@@ -3332,7 +3349,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
 
             try
             {
-                await OffUiThread(() => built.CopyTo(destination));
+                await OffUiThread(() => destination.Write(built.Markdown));
             }
             catch (Exception ex)
             {
@@ -3346,8 +3363,41 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         }
 
         if (ReferenceEquals(document, _document))
-            Status = Strings.ExportedFile(DocumentName);
+            Status = scanner is null && built.UnreadScannedPages.Count > 0
+                ? Strings.ExportedScansNotRead(DocumentName)
+                : Strings.ExportedFile(DocumentName);
         return true;
+    }
+
+    private async Task<MarkdownWithScans> BuildMarkdownAsync(IPdfDocument document, IReadOnlyDictionary<int, OcrPage>? read)
+    {
+        using var busy = Busy.Begin(Strings.BusyExporting);
+        return await OffUiThread(() =>
+        {
+            FailExportForTest?.Invoke();
+            return document.WriteMarkdownWithScans(read);
+        });
+    }
+
+    /// <summary>Reads the pages Find has not read yet, and keeps them for it. Null when stopped.</summary>
+    private async Task<IReadOnlyDictionary<int, OcrPage>?> ReadScansAsync(ScanSearcher scanner, IReadOnlyList<int> pages)
+    {
+        using var busy = Busy.Begin(Strings.BusyReadingScans, cancellable: true,
+                                    progressFormat: (done, total) => Strings.BusyPageOfPages(done, total));
+        var token = busy.CancellationToken;
+        return await OffUiThread(() =>
+        {
+            var read = new Dictionary<int, OcrPage>();
+            for (var i = 0; i < pages.Count; i++)
+            {
+                if (token.IsCancellationRequested)
+                    return null;
+                if (scanner.Page(pages[i]) is { } page)
+                    read[pages[i]] = page;
+                busy.Report(i + 1, pages.Count);
+            }
+            return token.IsCancellationRequested ? null : read;
+        });
     }
 
     /// <summary>A Markdown export that failed, in words. Deliberately distinct from

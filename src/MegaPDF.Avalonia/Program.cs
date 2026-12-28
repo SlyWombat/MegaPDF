@@ -4550,6 +4550,14 @@ internal static class Program
                     check("  Cancel is the Escape button", flatten.CancelButton.IsCancel);
                     check("  Save comes with Cancel only: there is no Don't-ask-again tick",
                           !global::Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(flatten).OfType<global::Avalonia.Controls.CheckBox>().Any());
+                    // #683: the export's question, one page and several.
+                    var one = new Views.ReadScansWindow(1);
+                    var many = new Views.ReadScansWindow(12);
+                    check("the read-scans window has its own words for one page", one.BodyText.Text == Strings.ReadScansBodyOne);
+                    check("  and counts several", many.BodyText.Text == Strings.ReadScansBodyMany(12));
+                    check("  reading is the default button, and Cancel is the Escape button",
+                          many.ReadButton.IsDefault && !many.WithoutReadingButton.IsDefault && many.CancelButton.IsCancel);
+                    check("  closing it without a choice exports nothing", many.Answer == ReadScansAnswer.Cancel);
                     var password = new Views.ConfirmUndoLossWindow();
                     password.SetReason(UndoLossReason.PasswordChange);
                     check("  its body, for a password, is the password wording", password.BodyText.Text == Strings.UndoLossPasswordBody);
