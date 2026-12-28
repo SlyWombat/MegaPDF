@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:MegaPDF.Avalonia"
+        x:Class="MegaPDF.Avalonia.Views.ReadScansWindow"
+        Title="{x:Static loc:Strings.ReadScansTitle}"
+        Width="460" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False">
+  <StackPanel Margin="24" Spacing="{DynamicResource SpaceM}">
+    <TextBlock Name="BodyText" TextWrapping="Wrap" />
+    <!-- Wraps rather than clips: the three labels are longer in French and Spanish. -->
+    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button Name="CancelButton" Content="{x:Static loc:Strings.Cancel}" IsCancel="True" Margin="8,4,0,0" />
+      <Button Name="WithoutReadingButton" Content="{x:Static loc:Strings.ReadScansWithoutReading}" Margin="8,4,0,0" />
+      <!-- On by default (Dave, 2026-10-21): someone exporting a scan nearly always wants its text. -->
+      <Button Name="ReadButton" Content="{x:Static loc:Strings.ReadScansRead}" IsDefault="True" Margin="8,4,0,0" />
+    </WrapPanel>
+  </StackPanel>
+</Window>

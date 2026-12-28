@@ -1598,9 +1598,10 @@ tests = [
   "core/tests/core_tests.cpp::test_write_text_recognised",
   "tests/MegaPDF.Core.Tests/DocumentTextExportTests.cs::Markdown",
   "tests/MegaPDF.Core.Tests/SaveAsExportTests.cs::Export",
+  "src/MegaPDF.Avalonia/ScanSearchCheck.cs::RunExport",
 ]
 manual = "TESTING.md::**Save As → Markdown**"
-note = "the self-test exports and checks the dot and the busy wording (#386)."
+note = "the self-test exports and checks the dot and the busy wording (#386), and exports a scan with each answer to the offer to read it, with a scripted recogniser (#683)."
 [feature.linux]
 presence = "present"
 entry = "src/MegaPDF.Avalonia/ViewModels/DocumentViewModel.cs::ExportMarkdownAsync"
@@ -1609,9 +1610,10 @@ tests = [
   "core/tests/core_tests.cpp::test_write_text_recognised",
   "tests/MegaPDF.Core.Tests/DocumentTextExportTests.cs::Markdown",
   "tests/MegaPDF.Core.Tests/SaveAsExportTests.cs::Export",
+  "src/MegaPDF.Avalonia/ScanSearchCheck.cs::RunExport",
 ]
 manual = "TESTING.md::**Save As → Markdown**"
-note = "same as macOS."
+note = "same as macOS, but there is no recogniser: the export says the scanned pages were not read (#683)."
 [feature.ios]
 presence = "present"
 entry = "ios/MegaPDF/ViewerView.swift::Export as Markdown"

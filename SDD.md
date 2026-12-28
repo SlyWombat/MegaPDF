@@ -406,6 +406,13 @@ a tagged table does give real rows; #882 adds a layout format that keeps rows to
 contract, but writing files is deferred). MegaPDF still does not create, assemble, merge or
 split PDFs (§1.4) — F8 only reads one that is already open.
 
+**Scanned pages in an app's export (#683).** An app may offer to read the scanned pages with the
+device's own text recognition before it writes the Markdown. What was read is quoted under a note
+that says so, and never enters contract 9: the block stays `PAGE_IMAGE`. The offer says how many
+pages there are, and reading is its default. Declining gives the bytes the export always gave.
+Stopping, or cancelling, writes nothing. A desktop with no recogniser (Linux) asks nothing and says
+the pages were not read. Mac and Linux do this now; the other apps follow under #683.
+
 **Phased delivery (design: the 2026-09-24 staged-design comment on #142).** F8 is one shared
 core capability — document structure inference — consumed by two things in turn: a
 plain-text/Markdown writer and the standalone `megapdf-cli extract` shell that puts them on
