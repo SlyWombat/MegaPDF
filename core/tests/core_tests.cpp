@@ -2921,6 +2921,7 @@ void test_redaction_fixtures(const char* dir) {
 #endif
         // An embedded file whose bytes carry the word (#822 checked that its data goes too).
         {"attachment", {}, 0, "an attached file that carries the canary"},
+        {"attachment", {{0, 122, 692, 271, 718}}, 0, "the same, under an area drawn a little wide (#893)"},
         // Left behind in the source by whatever wrote it. PDFium saves only what is referred to.
         {"orphan", {}, 0, "a compressed stream nothing refers to"},
 #if MEGAPDF_PDFIUM_PATCHES >= 35
