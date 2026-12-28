@@ -9174,7 +9174,14 @@ void test_markdown_round_trip(const std::string& name, const std::string& pdf_pa
         megapdf_block b{};
         if (megapdf_block_get(s, i, &b) != MEGAPDF_OK) continue;
         if (b.kind == MEGAPDF_BLOCK_HEADING) expected_headings++;
-        if (b.kind == MEGAPDF_BLOCK_LIST_ITEM) expected_items++;
+        if (b.kind != MEGAPDF_BLOCK_LIST_ITEM) continue;
+        // #841: a lettered or roman item ("a)", "iv.") is a paragraph in Markdown. A letter with
+        // nothing after it is a symbol font's bullet (#664), which is a list item.
+        const std::string marker = block_text_ascii(s, i, MEGAPDF_BLOCK_MARKER);
+        const bool lettered = marker.size() > 1 && std::any_of(marker.begin(), marker.end(), [](char c) {
+            return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+        });
+        if (!lettered) expected_items++;
     }
     megapdf_structure_free(s);
 
@@ -9190,6 +9197,8 @@ void test_markdown_round_trip(const std::string& name, const std::string& pdf_pa
     check(got_items == expected_items,
           "markdown round trip " + name + ": cmark list-item count matches the block count",
           std::to_string(got_items) + " vs " + std::to_string(expected_items));
+    // #904: an item indented further than its place in the list is a code block.
+    check(count_xml_tag(r.out, "code_block") == 0, "markdown round trip " + name + ": nothing reads as code", r.out);
     // #842: a marker the reader does not take for one is shown as asterisks. None of these
     // documents has an asterisk of its own.
     check(r.out.find('*') == std::string::npos, "markdown round trip " + name + ": no asterisk is left as text", r.out);

@@ -1,8 +1,8 @@
 # 1. Introduction
 
-1. I. I HEREBY REVOKE all former wills whatsoever made by me before today and declare this to be my last will.
+I. I HEREBY REVOKE all former wills whatsoever made by me before today and declare this to be my last will.
 
-1. II. I APPOINT the person named below to hold the estate until the last of the gifts has been made.
+II. I APPOINT the person named below to hold the estate until the last of the gifts has been made.
 
 4. any trustee may resign on thirty days of notice given in writing to the others.
 
@@ -12,13 +12,13 @@
 
 The remainder is given to them:
 
-  1. a) the first of them dies within sixty days; or
+a) the first of them dies within sixty days; or
 
-  1. b) the second of them refuses the gift.
+b) the second of them refuses the gift.
 
-1. iii) any dividends received from the shares; and
+iii) any dividends received from the shares; and
 
-1. iv) any loans owing to the estate.
+iv) any loans owing to the estate.
 
 1\.
 
@@ -53,3 +53,25 @@ The buyer agrees to purchase the shares listed below at the price that is shown 
 ## 2. Payment
 
 The buyer pays for the shares on the day this agreement is signed by both of the parties.
+
+The trustees hold these for the family:
+
+a) the house, which is made up of
+
+1. the land; and
+
+2. the building.
+
+b) the savings.
+
+1. Keep the house in good repair
+
+   - the roof
+
+     - the gutters
+
+2. Keep the accounts
+
+The trustees also look after this:
+
+- the garden
