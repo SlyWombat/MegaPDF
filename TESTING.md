@@ -3286,6 +3286,27 @@ kept it (`peut-être`, `bien-être`; the others are `multi-éléments` and `Ré-
 document is a public scan with one garbled word. A line that ends at
 a word's own hyphen looks the same as a split word, and `a`–`z` has always had that cost.
 
+**#843, signature blocks** (2026-12-27, kdocker3, #756 against the change). F1 and reading order are the
+same in all five corpora, with 0 crashes, hangs and bad exits.
+
+| corpus | headings | documents where they changed | documents where a border of `)` was dropped |
+|---|---|---|---|
+| private | 91,565 → 91,524 | 18 | 4 |
+| public | 95,577 → 95,336 | 6 | 0 |
+| ca | 1,799 = | 0 | 0 |
+| un | 3,479 → 3,326 | 16 | 0 |
+| vendor | 2,234 = | 0 | 0 |
+
+The Markdown of every changed document was compared, and all four borders are signature blocks. All of
+un's lost headings were rows of underscores, most of them the line above a page's footnotes. The others
+are such rows, form lines and names, with three or four doubtful ones: an address (one document, three
+copies) and a form's title, each right under a row of underscores. One private and three public
+documents have some new headings, because the rows no longer make up runs that #375 demotes.
+
+The first version followed the plan and took every column of `)`. F1 did not show that it also took the
+bracket of `(45,000 )` in a public financial table, of spaced-out code and of Arabic notes: the battery
+keeps furniture. Only the comparison of the Markdown did.
+
 ## Reporting
 
 For each issue: what you clicked, what you expected, what happened, and the PDF
