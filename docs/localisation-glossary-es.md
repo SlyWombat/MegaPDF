@@ -267,6 +267,7 @@ refers to the same row in the French file.
 | ~~The signature on the original doesn't carry over to this copy.~~ | ~~La firma del original no pasa a esta copia.~~ |  |
 | ~~The original's digital signature doesn't carry over to this copy.~~ | ~~La firma digital del original no pasa a esta copia.~~ |  |
 | The copy carries the original's digital signature, and it is no longer valid. | La copia lleva la firma digital del original, y ya no es válida. |  |
+| Saved. The copy carries the original's digital signature, and it is no longer valid. | Guardado. La copia lleva la firma digital del original, y ya no es válida. | #729 (iOS): lo mismo que la fila anterior, en un solo aviso con “Guardado”, tras cerrarse la hoja de exportación |
 | Saved without the document's digital signature. The document you opened is unchanged. | Guardado sin la firma digital del documento. El documento que abriste no ha cambiado. |  |
 | Save a copy, keeping the invalid signature | Guardar una copia conservando la firma inválida |  |
 | Copy | Copiar |  |

@@ -6645,6 +6645,35 @@
         }
       }
     },
+    "Saved. The copy carries the original's digital signature, and it is no longer valid." : {
+      "comment" : "#729: the one notice after a Save a copy of a digitally signed document that kept the signature, shown once per open after the export sheet has closed. \"Saved\" and what became of the signature are one notice so neither replaces the other. The rest of the sentence is the earlier notice's wording (#481, #576), which was itself still waiting for review. FR-REVIEW #729 — new, not yet read by the reviewer. ES-REVIEW #729 — new, not yet read by the reviewer.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado. La copia lleva la firma digital del original, y ya no es válida."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado. La copia lleva la firma digital del original, y ya no es válida."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistré. La copie porte la signature numérique de l'original, et celle-ci n'est plus valide."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistré. La copie porte la signature numérique de l'original, et celle-ci n'est plus valide."
+          }
+        }
+      }
+    },
     "Saving…" : {
       "comment" : "ES-REVIEW #724 — new, not yet read by the reviewer.",
       "localizations" : {
@@ -7946,35 +7975,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L'auteur de ce document a demandé que rien n'en soit copié."
-          }
-        }
-      }
-    },
-    "The copy carries the original's digital signature, and it is no longer valid." : {
-      "comment" : "#481, #576: said once, quietly, after a Save a copy that kept the signature -- the common, already-safe path still deserves the one fact about what became of the signature. FR-REVIEW #576 — corrected wording, not yet read by the reviewer. The previous wording said the signature does not carry over to the copy, which is untrue: only its validity fails to carry over. ES-REVIEW #724 — new, not yet read by the reviewer.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La copia lleva la firma digital del original, y ya no es válida."
-          }
-        },
-        "es-419" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La copia lleva la firma digital del original, y ya no es válida."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La copie porte la signature numérique de l'original, et celle-ci n'est plus valide."
-          }
-        },
-        "fr-CA" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La copie porte la signature numérique de l'original, et celle-ci n'est plus valide."
           }
         }
       }
