@@ -1241,14 +1241,20 @@ note = "RedactionApplyTests arrived with this map, because the cell was empty: t
 presence = "present"
 entry = "src/MegaPDF.Avalonia/ViewModels/DocumentViewModel.cs::ApplyRedactions"
 coverage = "ui"
-tests = ["core/tests/core_tests.cpp::test_redaction_fixtures"]
+tests = [
+  "src/MegaPDF.Avalonia/Program.cs::CheckRedactionRedraw",
+  "core/tests/core_tests.cpp::test_redaction_fixtures",
+]
 manual = "TESTING.md::Open the saved copy **in Edge or Acrobat**"
 note = "the self-test applies and then checks the bytes of the saved file no longer contain the words — the one place the app's own apply path is exercised in ci.yml."
 [feature.linux]
 presence = "present"
 entry = "src/MegaPDF.Avalonia/ViewModels/DocumentViewModel.cs::ApplyRedactions"
 coverage = "ui"
-tests = ["core/tests/core_tests.cpp::test_redaction_fixtures"]
+tests = [
+  "src/MegaPDF.Avalonia/Program.cs::CheckRedactionRedraw",
+  "core/tests/core_tests.cpp::test_redaction_fixtures",
+]
 manual = "TESTING.md::Open the saved copy **in Edge or Acrobat**"
 note = "same as macOS."
 [feature.ios]

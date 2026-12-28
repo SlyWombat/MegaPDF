@@ -2135,6 +2135,17 @@ internal static class Program
             failures++;
         }
 
+        Console.WriteLine("the page after a redaction (#923):");
+        try
+        {
+            CheckRedactionRedraw(dir, state, Check);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"::error::redaction redraw: {ex.GetType().Name}: {ex.Message}");
+            failures++;
+        }
+
         Console.WriteLine("selecting text and copying it (#710):");
         try
         {
@@ -4063,6 +4074,26 @@ internal static class Program
 
     private static bool SamePath(string? actual, string expected) =>
         actual is not null && Core.Recovery.LaunchedDocument.SameFile(actual, expected);
+
+    /// <summary>How much of an area of a page is drawn near black in a picture of the whole page.</summary>
+    private static double DarkShare(global::Avalonia.Media.Imaging.WriteableBitmap? picture, PageViewModel page, PdfRect area)
+    {
+        if (picture is null)
+            return -1;
+        using var frame = picture.Lock();
+        var sx = frame.Size.Width / page.PointWidth;
+        var sy = frame.Size.Height / page.PointHeight;
+        int dark = 0, all = 0;
+        for (var y = (int)Math.Ceiling(area.Y * sy); y < (int)((area.Y + area.Height) * sy); y++)
+            for (var x = (int)Math.Ceiling(area.X * sx); x < (int)((area.X + area.Width) * sx); x++)
+            {
+                var pixel = System.Runtime.InteropServices.Marshal.ReadInt32(frame.Address, y * frame.RowBytes + x * 4);
+                all++;
+                if ((pixel & 0xFF) < 64 && ((pixel >> 8) & 0xFF) < 64 && ((pixel >> 16) & 0xFF) < 64)
+                    dark++;
+            }
+        return all == 0 ? -1 : (double)dark / all;
+    }
 
     /// <summary>Runs the dispatcher until the condition holds, or gives up. Real time passes: the view model's work is on a thread pool.</summary>
     private static void PumpUntil(Func<bool> done, TimeSpan timeout)
@@ -6574,6 +6605,36 @@ internal static class Program
         check("and its window title names the last file (#399)",
               title == Strings.WindowTitleFormat("forms.pdf"));
         check($"and it passed its own checks (exit {child.ExitCode})", child.ExitCode == 0);
+    }
+
+    /// <summary>
+    /// #923: after a redaction the window went on showing the words it had just removed, until
+    /// something else redrew the page. Checked on the pixels, of the page and of its thumbnail.
+    /// </summary>
+    private static void CheckRedactionRedraw(string dir, string state, Action<string, bool> check)
+    {
+        EnsureHeadlessPlatform();
+        using var vm = new DocumentViewModel(state);
+        vm.Open(Path.Combine(dir, "text-partial-run.pdf"));
+        var page = vm.Pages[0];
+        var area = new PdfRect(120, 74, 150, 24);
+        double OnPage() => DarkShare(page.Image, page, area);
+        double OnThumbnail() => DarkShare(page.Thumbnail, page, area);
+
+        page.EnsureRendered(1.0);
+        page.EnsureThumbnail();
+        PumpUntil(() => page is { IsRealised: true, IsRenderPending: false, Thumbnail: not null }, TimeSpan.FromSeconds(20));
+        check($"the page and its thumbnail are drawn, the words not blacked out ({OnPage():P0} and {OnThumbnail():P0} dark)",
+              OnPage() is >= 0 and < 0.5 && OnThumbnail() is >= 0 and < 0.5);
+
+        vm.AddRedactionMark(0, area);
+        var applying = vm.ApplyRedactionsAsync();
+        PumpUntil(() => applying.IsCompleted, TimeSpan.FromSeconds(20));
+        check("the redaction applies", applying.IsCompletedSuccessfully && applying.Result);
+        PumpUntil(() => page is { IsRenderPending: false, Thumbnail: not null }, TimeSpan.FromSeconds(20));
+        // 0.7, not 1: the box follows the glyphs, whose size depends on the system's stand-in font.
+        check($"  the page on screen shows the black box ({OnPage():P0} dark)", OnPage() > 0.7);
+        check($"  and so does its thumbnail ({OnThumbnail():P0} dark)", OnThumbnail() > 0.7);
     }
 
     /// <summary>
