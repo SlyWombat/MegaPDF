@@ -3292,6 +3292,28 @@ kept it (`peut-être`, `bien-être`; the others are `multi-éléments` and `Ré-
 document is a public scan with one garbled word. A line that ends at
 a word's own hyphen looks the same as a split word, and `a`–`z` has always had that cost.
 
+**#843, signature blocks** (2026-12-27, kdocker3, #756 against the change). F1 and reading order are the
+same in all five corpora, with 0 crashes, hangs and bad exits.
+
+| corpus | headings | documents where they changed | documents where a border of `)` was dropped |
+|---|---|---|---|
+| private | 91,565 → 91,524 | 18 | 4 |
+| public | 95,577 → 95,336 | 6 | 0 |
+| ca | 1,799 = | 0 | 0 |
+| un | 3,479 → 3,326 | 16 | 0 |
+| vendor | 2,234 = | 0 | 0 |
+
+The Markdown of every changed document was compared. All four borders are signature blocks. Of 504
+headings lost, 341 were rows of underscores (all 153 of un's). The 39 others in private are form lines
+and names, and an address and a form's title that are doubtful. The 124 others in public are in four
+scans of the Federal Register, where a row of underscores divides the entries; only some were read, and
+real headings are among them. 69 lines became headings, in 3 private documents and those 4 scans,
+because the rows no longer make up runs that #375 demotes.
+
+The first version followed the plan and took every column of `)`. F1 did not show that it also took the
+bracket of `(45,000 )` in a public financial table, of spaced-out code and of Arabic notes: the battery
+keeps furniture. Only the comparison of the Markdown did.
+
 **The status line on Mac and Linux** (#727, #816). `CheckStatusIsSpoken` in the self-test checks what is
 handed to the screen reader. By hand, before a release:
 

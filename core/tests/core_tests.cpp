@@ -7136,6 +7136,8 @@ void test_structure_goldens(const std::string& fixtures, const std::string& sche
         {"page-number-tagged", repo + "/structure/page-number-tagged.pdf", 0, 0, MEGAPDF_STRUCTURE_KEEP_FURNITURE},
         {"page-totals", repo + "/structure/page-totals.pdf", 0, 0, MEGAPDF_STRUCTURE_KEEP_FURNITURE},
         {"hyphen-accented", repo + "/structure/hyphen-accented.pdf", 0, 0, 0},   // #756
+        // #843: with the border of ")" kept; the .txt and .md goldens are without it.
+        {"jurat", repo + "/structure/jurat.pdf", 0, 0, MEGAPDF_STRUCTURE_KEEP_FURNITURE},
         // #664: a bullet glyph that reads back as a letter, and the negative page that stops
         // the repetition rule becoming "the first word of any line is a bullet". See
         // gen_symbol_bullets()'s comment for the shape; test_structure_symbol_bullets()
@@ -7638,6 +7640,7 @@ void test_structure_no_stray_control_characters(const std::string& fixtures, con
         {"page-number-tagged", repo + "/structure/page-number-tagged.pdf", 0},
         {"page-totals", repo + "/structure/page-totals.pdf", 0},
         {"hyphen-accented", repo + "/structure/hyphen-accented.pdf", 0},
+        {"jurat", repo + "/structure/jurat.pdf", 0},
         {"symbol-bullets", repo + "/structure/symbol-bullets.pdf", 0},
         {"symbol-bullets-document", repo + "/structure/symbol-bullets-document.pdf", 0},
         {"headings", repo + "/structure/headings.pdf", 0},
@@ -8572,6 +8575,7 @@ void test_write_text_goldens(const std::string& repo, const std::string& expecte
         {"page-number-tagged", repo + "/structure/page-number-tagged.pdf"},
         {"page-totals", repo + "/structure/page-totals.pdf"},
         {"hyphen-accented", repo + "/structure/hyphen-accented.pdf"},     // #756
+        {"jurat", repo + "/structure/jurat.pdf"},                         // #843
     };
     for (const Case& c : cases) test_write_text_golden(c.name, c.path, expected_dir);
 }
@@ -8695,6 +8699,7 @@ void test_write_markdown_goldens(const std::string& repo, const std::string& exp
         {"page-number-tagged", repo + "/structure/page-number-tagged.pdf"},
         {"page-totals", repo + "/structure/page-totals.pdf"},
         {"hyphen-accented", repo + "/structure/hyphen-accented.pdf"},     // #756
+        {"jurat", repo + "/structure/jurat.pdf"},                         // #843
     };
     for (const Case& c : cases) test_write_markdown_golden(c.name, c.path, expected_dir);
 }
@@ -9310,6 +9315,7 @@ void test_markdown_round_trips(const std::string& repo, const std::string& expec
         {"page-number-tagged", repo + "/structure/page-number-tagged.pdf"},
         {"page-totals", repo + "/structure/page-totals.pdf"},
         {"hyphen-accented", repo + "/structure/hyphen-accented.pdf"},     // #756
+        {"jurat", repo + "/structure/jurat.pdf"},                         // #843
     };
     for (const Case& c : cases) test_markdown_round_trip(c.name, c.path, expected_dir);
 }

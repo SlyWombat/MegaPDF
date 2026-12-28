@@ -191,6 +191,11 @@ constexpr double kListDepthClusterEm = 1.0;                    // marker x-clust
 constexpr double kFurnitureBandFraction = 0.08;                // top/bottom 8% of the page.
 constexpr int kPageNumberRunPages = 3;                         // #837: this many pages counting up by 1...
 constexpr size_t kPageNumberMaxWords = 3;                      // ...in a first or last line this short.
+constexpr size_t kBracketColumnMin = 3;                        // #843: this many lone ")" in a column are a border...
+constexpr double kBracketColumnEdgeEm = 0.5;                   // ...at one left edge...
+constexpr double kBracketColumnStepEm = 3.0;                   // ...no further apart than this.
+constexpr size_t kSignatureRuleMin = 5;                        // #843: underscores that make a line to sign on...
+constexpr double kSignatureRuleEm = 2.5;                       // ...and how far under it the name may stand.
 
 // #382: a reported font size below this never votes for the body size. Char::font_size is the
 // raw Tf operand (times the page unit), NOT the size the glyph is drawn at -- a producer that
@@ -710,6 +715,7 @@ struct PageWork {
     double width = 0, height = 0;
     std::vector<Char> chars;
     std::vector<Word> words;          // excludes characters flagged rotated
+    std::vector<Word> bracket_words;  // #843: a signature block's column of ")", taken out of `words`
     std::vector<Word> leftover_words; // rotated characters, grouped the same way, kept separately
     std::vector<Line> lines;          // built from `words`; furniture lines removed before block-building
     std::unordered_set<int> page_number_chars;   // #837: the characters of a page number found by counting
@@ -1154,6 +1160,57 @@ std::vector<unsigned int> WordCodepoints(const std::vector<Char>& chars, const W
     cps.reserve(w.chars.size());
     for (int i : w.chars) cps.push_back(chars[static_cast<size_t>(i)].unicode);
     return cps;
+}
+
+// #843: takes a signature block's border out of `words`: a column of kBracketColumnMin or more words
+// that are nothing but ")". Left in, each one lands in the middle of the text beside it. A row with a
+// "(" that nothing else closes keeps its ")": "(45,000 )" in a column of negative amounts is text.
+std::vector<Word> TakeBracketColumns(const std::vector<Char>& chars, std::vector<Word>* words) {
+    std::vector<size_t> lone;
+    for (size_t i = 0; i < words->size(); i++) {
+        const auto cps = WordCodepoints(chars, (*words)[i]);
+        if (cps.size() == 1 && cps[0] == ')') lone.push_back(i);
+    }
+    if (lone.size() < kBracketColumnMin) return {};
+    lone.erase(std::remove_if(lone.begin(), lone.end(), [&](size_t i) {
+        const Word& bracket = (*words)[i];
+        std::vector<std::pair<double, int>> parens;   // the row's other parentheses, by position
+        for (const Word& w : *words) {
+            const double tol = (std::max)(WordHeight(w), WordHeight(bracket)) * kLineCentreOverlapFactor;
+            if (std::fabs(WordCentre(w) - WordCentre(bracket)) > tol) continue;
+            if (w.chars.size() == 1 && chars[static_cast<size_t>(w.chars[0])].unicode == ')') continue;
+            for (int ci : w.chars) {
+                const Char& c = chars[static_cast<size_t>(ci)];
+                if (c.unicode == '(' || c.unicode == ')') parens.emplace_back(c.l, c.unicode == '(' ? 1 : -1);
+            }
+        }
+        std::sort(parens.begin(), parens.end());
+        int open = 0;
+        for (const auto& paren : parens) open = (std::max)(0, open + paren.second);   // "a)" closes nothing
+        return open > 0;
+    }), lone.end());
+    std::stable_sort(lone.begin(), lone.end(), [&](size_t a, size_t b) { return (*words)[a].t > (*words)[b].t; });
+    std::vector<bool> taken(words->size(), false), seen(words->size(), false);
+    for (size_t first = 0; first < lone.size(); first++) {
+        if (seen[lone[first]]) continue;
+        std::vector<size_t> column{lone[first]};
+        for (size_t k = first + 1; k < lone.size(); k++) {
+            const Word& above = (*words)[column.back()];
+            const Word& next = (*words)[lone[k]];
+            const double em = Em((std::max)(above.font_size, next.font_size));
+            if (seen[lone[k]] || std::fabs(next.l - above.l) > kBracketColumnEdgeEm * em) continue;
+            if (above.t - next.t > kBracketColumnStepEm * em) break;
+            column.push_back(lone[k]);
+        }
+        for (size_t i : column) {
+            seen[i] = true;
+            if (column.size() >= kBracketColumnMin) taken[i] = true;
+        }
+    }
+    std::vector<Word> brackets, kept;
+    for (size_t i = 0; i < words->size(); i++) (taken[i] ? brackets : kept).push_back(std::move((*words)[i]));
+    *words = std::move(kept);
+    return brackets;
 }
 
 // #836: a word that is a marker whatever follows it. A lone "-" or "*" is as likely to be a table's
@@ -1794,6 +1851,33 @@ double LineFontSize(const PageWork& pw, const Line& line) {
     return n > 0 ? weighted / n : 0;
 }
 
+bool WordIsRule(const PageWork& pw, int wi) {
+    const Word& w = pw.words[static_cast<size_t>(wi)];
+    return std::all_of(w.chars.begin(), w.chars.end(), [&](int ci) { return pw.chars[static_cast<size_t>(ci)].unicode == '_'; });
+}
+
+// A row of underscores and nothing else: a line to sign on, or the one above a page's footnotes.
+bool LineIsRule(const PageWork& pw, const Line& line) {
+    return std::all_of(line.words.begin(), line.words.end(), [&](int wi) { return WordIsRule(pw, wi); });
+}
+
+// #843: `line` is part of a signature block, so it is a name to sign over and not a title: it is a row
+// of underscores, stands right under one, or stands beside the block's column of ")". A rule drawn as
+// a path is not seen: this pass reads text only.
+bool LineIsInSignatureBlock(const PageWork& pw, const Line& line, double line_size) {
+    if (LineIsRule(pw, line)) return true;
+    for (const Word& bracket : pw.bracket_words) {
+        if (std::fabs(WordCentre(bracket) - LineCentre(line)) <= kBracketColumnStepEm / 2 * Em(line_size)) return true;
+    }
+    for (size_t wi = 0; wi < pw.words.size(); wi++) {
+        const Word& w = pw.words[wi];
+        const double above = WordCentre(w) - LineCentre(line);
+        if (above <= 0 || above > kSignatureRuleEm * Em(line_size) || w.r <= line.l || w.l >= line.r) continue;
+        if (w.chars.size() >= kSignatureRuleMin && WordIsRule(pw, static_cast<int>(wi))) return true;
+    }
+    return false;
+}
+
 bool LineIsBold(const PageWork& pw, const Line& line) {
     int bold_chars = 0, total = 0;
     for (int wi : line.words) {
@@ -2139,7 +2223,10 @@ size_t GatherOneBlock(const PageWork& pw, const std::vector<int>& order, size_t 
     const double median_pitch = (std::min)(raw_median_pitch, body_size * kMaxSingleLinePitchToBodySizeRatio);
 
     // --- Heading: size-based, up to kHeadingMaxLines lines ---
-    if (LineQualifiesBySize(line_size, body_size)) {
+    const bool by_size = LineQualifiesBySize(line_size, body_size);
+    const bool line_bold = LineIsBold(pw, line);
+    const bool signatory = (by_size || line_bold) && LineIsInSignatureBlock(pw, line, line_size);
+    if (by_size && !signatory) {
         std::vector<int> group{li};
         size_t j = i + 1;
         while (j < order.size() && group.size() < static_cast<size_t>(kHeadingMaxLines)) {
@@ -2172,14 +2259,13 @@ size_t GatherOneBlock(const PageWork& pw, const std::vector<int>& order, size_t 
     }
 
     // --- Heading: bold-at-body, one line, needs the trailing gap ---
-    const bool line_bold = LineIsBold(pw, line);
     double next_gap = -1;
     if (i + 1 < order.size()) {
         const Line& nxt = pw.lines[static_cast<size_t>(order[i + 1])];
         next_gap = LineCentre(line) - LineCentre(nxt);
     }
     const double line_width = line.r - line.l;
-    if (line_bold && line_size >= body_size - 0.01 && line_width < kHeadingBoldColumnWidthFactor * col_w &&
+    if (line_bold && !signatory && line_size >= body_size - 0.01 && line_width < kHeadingBoldColumnWidthFactor * col_w &&
         next_gap >= kHeadingBoldGapPitchFactor * median_pitch) {
         out->info.kind = MEGAPDF_BLOCK_HEADING;
         out->info.page = page_index;
@@ -2254,7 +2340,8 @@ size_t GatherOneBlock(const PageWork& pw, const std::vector<int>& order, size_t 
         std::vector<int> group{li};
         size_t j = i + 1;
         double first_left = line.l;
-        while (j < order.size()) {
+        const bool alone = signatory && LineIsRule(pw, line);   // #843: what follows is not its text
+        while (!alone && j < order.size()) {
             const int nli = order[j];
             const Line& nline = pw.lines[static_cast<size_t>(nli)];
             if (LineQualifiesBySize(LineFontSize(pw, nline), body_size)) break;
@@ -2824,7 +2911,8 @@ PageResult BuildPageContent(const megapdf_page* page, PageWork* pw, int page_ind
     return result;
 }
 
-BlockImpl BuildFurnitureBlock(const PageWork& pw, const Line& line, int page_index) {
+BlockImpl BuildFurnitureBlock(const std::vector<Char>& chars, const std::vector<Word>& words, const Line& line,
+                              int page_index) {
     BlockImpl b;
     b.info.kind = MEGAPDF_BLOCK_FURNITURE;
     b.info.page = page_index;
@@ -2832,7 +2920,7 @@ BlockImpl BuildFurnitureBlock(const PageWork& pw, const Line& line, int page_ind
     b.info.bounds = megapdf_rect{line.l, line.b, line.r, line.t};
     const std::vector<Line> one{line};
     const std::vector<int> single{0};
-    const auto pieces = BuildPieces(TextView{pw.chars, pw.words, one}, single, 0);
+    const auto pieces = BuildPieces(TextView{chars, words, one}, single, 0);
     b.spans = SliceIntoSpans(pieces);
     b.text = ConcatSpanText(b.spans);
     return b;
@@ -3563,6 +3651,7 @@ std::unique_ptr<megapdf_structure> BuildStructure(megapdf_document* document, in
             (pw.chars[ci].rotated ? rotated_idx : normal_idx).push_back(static_cast<int>(ci));
         }
         pw.words = BuildWords(pw.chars, normal_idx);
+        pw.bracket_words = TakeBracketColumns(pw.chars, &pw.words);
         pw.leftover_words = BuildWords(pw.chars, rotated_idx);
         pw.lines = BuildLines(pw.words, &pw.chars);
     }
@@ -3587,12 +3676,16 @@ std::unique_ptr<megapdf_structure> BuildStructure(megapdf_document* document, in
             kept.reserve(pw.lines.size());
             for (size_t li = 0; li < pw.lines.size(); li++) {
                 if (is_furniture[static_cast<size_t>(k)][li]) {
-                    furniture_blocks[static_cast<size_t>(k)].push_back(BuildFurnitureBlock(pw, pw.lines[li], pw.page_index));
+                    furniture_blocks[static_cast<size_t>(k)].push_back(BuildFurnitureBlock(pw.chars, pw.words, pw.lines[li], pw.page_index));
                 } else {
                     kept.push_back(pw.lines[li]);
                 }
             }
             pw.lines = std::move(kept);
+            for (const Line& line : BuildLines(pw.bracket_words)) {   // #843
+                furniture_blocks[static_cast<size_t>(k)].push_back(
+                    BuildFurnitureBlock(pw.chars, pw.bracket_words, line, pw.page_index));
+            }
         }
     }
 

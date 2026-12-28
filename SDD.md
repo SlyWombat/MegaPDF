@@ -476,6 +476,10 @@ follow in the issues #142 tracks, with no change to this section.
     lower-case Latin letter, accented ones included: `peque-/ña` is `pequeña`. Before a capital the
     hyphen stays, because `Saint-/Étienne` has one. The test is a fixed table up to U+017F, not the
     machine's locale, so every platform gives the same text.
+12. **A signature block reads as text** (#843). A column of three or more lone `)` is its border, so
+    it is furniture; one that closes a `(` on its row is text and stays. Selecting and copying still
+    gives the brackets, because they are on the page. A line right under a row of underscores, or
+    beside the border, is a signatory's name and not a heading, and neither is the row itself.
 
 #### Planned for 2.6 (decided 2026-12-27, **not built yet**)
 
@@ -483,8 +487,6 @@ What the export will promise once these issues close. Move each line into the be
 delete it here, in the PR that ships it. Design and measurements are on the issues; the order is in
 [`docs/release-plans/2.6-implementation-guide.md`](docs/release-plans/2.6-implementation-guide.md).
 
-- **A column of three or more lone `)` is furniture**, and a bold line under an underscore rule is a
-  name, not a heading (#843).
 - **`Black` and `Heavy` faces count as bold**, whatever weight the file declares (#878).
 - **`megapdf-cli extract --format layout`** keeps the words of one baseline on one line, with the
   column gaps. Multi-column text comes out interleaved in this mode, so it is never the default

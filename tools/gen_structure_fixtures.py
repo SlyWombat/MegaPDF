@@ -943,6 +943,49 @@ def gen_hyphen_accented(regular, bold):
     return d.finish()
 
 
+def gen_jurat(regular, bold):
+    """#843: a signature block as Word sets it: text on the left, a column of ")" for a border, and a
+    line to sign on with a bold name under it. The name is at body size on page 1 and 2 pt larger on
+    page 2. Page 3 is the negative: a list whose markers end in ")", two lone ")" which are too few
+    for a border, negative amounts with their ")" in a column, and a bold title above a line to fill
+    in, which stays a heading. Page 4 signs on a drawn line, so only the border tells that the name is
+    not a title."""
+    d = Doc(FontKit(regular.path, "_"), FontKit(bold.path, "_"))
+    for size in (12, 14):
+        body = text_ops(b"F1", 12, 72, 710, "The people named above have read this paper and agree to it,")
+        body += text_ops(b"F1", 12, 72, 695, "and each of them signs it here in front of the other.")
+        left = ("Sworn before me at the City", "of Two Rivers, in the Region", "of the Lakes, this first day", "of the month of May.")
+        for i in range(8):
+            y = 660 - i * 15
+            if i < len(left):
+                body += text_ops(b"F1", 12, 72, y, left[i])
+            body += text_ops(b"F1", 12, 290, y, ")")
+        body += text_ops(b"F1" if size == 12 else b"F2", 12, 330, 615, "_" * 24)
+        body += text_ops(b"F2", size, 330, 597, "Robin Example")
+        body += text_ops(b"F1", 12, 72, 520, "This page is the last one of the paper that was signed today.")
+        d.add_page(body)
+    body = text_ops(b"F1", 12, 72, 710, "The office needs these three things from everyone who asks:")
+    for i, item in enumerate(("a name", "an address", "a date")):
+        body += text_ops(b"F1", 12, 72, 685 - i * 15, "%s)" % "abc"[i])
+        body += text_ops(b"F1", 12, 100, 685 - i * 15, item)
+    body += text_ops(b"F1", 12, 290, 640, ")") + text_ops(b"F1", 12, 290, 625, ")")
+    for i, amount in enumerate(("(45,000", "(120,000", "(30,000")):
+        body += text_ops(b"F1", 12, 400, 685 - i * 15, amount) + text_ops(b"F1", 12, 470, 685 - i * 15, ")")
+    body += text_ops(b"F2", 12, 72, 580, "Your details")
+    body += text_ops(b"F1", 12, 72, 550, "_" * 24)
+    body += text_ops(b"F1", 12, 72, 510, "Write your name on the line above and hand in the page.")
+    d.add_page(body)
+    body = text_ops(b"F1", 12, 72, 710, "Both of us were in the room when this paper was signed, and we")
+    body += text_ops(b"F1", 12, 72, 695, "sign it here as witnesses on the same day.")
+    for i, text in enumerate(("Signed by the person named", "above, in the presence of us", "both, on the first of May.")):
+        body += text_ops(b"F1", 12, 72, 660 - i * 15, text)
+    for i in range(6):
+        body += text_ops(b"F1", 12, 290, 660 - i * 15, ")")
+    body += b"330 612 m 500 612 l S\n" + text_ops(b"F2", 14, 330, 597, "Robin Example")
+    d.add_page(body)
+    return d.finish()
+
+
 def main():
     outdir = sys.argv[1] if len(sys.argv) > 1 else "tests/MegaPDF.Core.Tests/Fixtures/structure"
     os.makedirs(outdir, exist_ok=True)
@@ -974,6 +1017,7 @@ def main():
         ("page-number-tagged.pdf", gen_page_number_tagged),
         ("page-totals.pdf", gen_page_totals),
         ("hyphen-accented.pdf", gen_hyphen_accented),
+        ("jurat.pdf", gen_jurat),
     )
     for name, gen in generators:
         data = gen(regular, bold)
