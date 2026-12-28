@@ -3393,6 +3393,10 @@ run side by side; the engine is the release commit's, `6737ea29`, but for the ve
 **The same text on three platforms at `6737ea29`:** 784 documents (560 public, all of ca and un) on Windows x64, macOS arm64 and
 Linux x64, as txt and md. 780 are byte-identical; the other 4 are #918's, in symbols only. 226 of the 784 have no text.
 
+**WACK on 2.6.0.0** (2026-12-28, davebook-5, x64 package of CI run 52320614245 at `6737ea29`): `OVERALL_RESULT="PASS"`, 24 tests,
+22 PASS; the only FAILs are the two known optional ones, #58 and #88. The four window checks (`reading`, `zoom-anchor`,
+`close-tabs`, `pages`) gave 192 PASS, 0 FAIL on the same machine.
+
 ## Reporting
 
 For each issue: what you clicked, what you expected, what happened, and the PDF
