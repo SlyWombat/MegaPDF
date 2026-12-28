@@ -309,6 +309,9 @@ public sealed partial class PageViewModel : ObservableObject, IDisposable
 
     private bool _thumbnailPending;
 
+    /// <summary>Counts invalidations, so a thumbnail begun before one never lands after it (#923).</summary>
+    private int _thumbnailGeneration;
+
     /// <summary>The page number under the thumbnail: the number alone, as both desktops show it.</summary>
     public string PageNumberLabel => (Index + 1).ToString(System.Globalization.CultureInfo.CurrentCulture);
 
@@ -327,6 +330,7 @@ public sealed partial class PageViewModel : ObservableObject, IDisposable
         if (_disposed || _thumbnailPending || Thumbnail is not null)
             return;
         _thumbnailPending = true;
+        var generation = _thumbnailGeneration;
         var document = _document;
         var index = Index;
         var (pixelWidth, pixelHeight) = RenderLimits.Fit(
@@ -340,6 +344,8 @@ public sealed partial class PageViewModel : ObservableObject, IDisposable
             return page.Render(Math.Max(1, pixelWidth), Math.Max(1, pixelHeight));
         }).ContinueWith(task => Dispatcher.UIThread.Post(() =>
         {
+            if (generation != _thumbnailGeneration)
+                return; // of the page as it was before it changed
             _thumbnailPending = false;
             if (_disposed || task.IsFaulted || task.Result is not { } rendered)
                 return;
@@ -352,6 +358,8 @@ public sealed partial class PageViewModel : ObservableObject, IDisposable
     /// <summary>Throws away the thumbnail so the next realisation draws it again (a rotation, an edit).</summary>
     internal void InvalidateThumbnail()
     {
+        _thumbnailGeneration++;
+        _thumbnailPending = false;
         var previous = Thumbnail;
         Thumbnail = null;
         previous?.Dispose();
@@ -476,6 +484,23 @@ public sealed partial class PageViewModel : ObservableObject, IDisposable
     /// The current raster stays on screen until the new one arrives.
     /// </summary>
     internal void Rerender(double dpiScale) => StartRender(dpiScale, invalidate: true);
+
+    /// <summary>
+    /// Every picture of this page is of content a redaction has just removed (#923): the one on
+    /// screen, one still being drawn, one kept for later, and the thumbnail.
+    /// </summary>
+    internal void RedrawAfterRedaction(double dpiScale)
+    {
+        if (IsRealised || IsRenderPending)
+            Rerender(dpiScale);
+        else
+            ReleaseRetained();
+
+        var hadThumbnail = Thumbnail is not null || _thumbnailPending;
+        InvalidateThumbnail();
+        if (hadThumbnail)
+            EnsureThumbnail();
+    }
 
     private void StartRender(double dpiScale, bool invalidate)
     {

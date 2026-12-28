@@ -2603,6 +2603,9 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
             // that no longer exists would let a person drag nothing (#329).
             Selection = null;
             RefreshRedactionMarks();
+            // Until this, the window went on showing the words that had just been removed (#923).
+            foreach (var page in Pages)
+                page.RedrawAfterRedaction(DpiScale);
             Status = DescribeRedaction(report.Counts);
             return true;
         }
