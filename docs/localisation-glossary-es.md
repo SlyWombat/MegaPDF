@@ -266,8 +266,8 @@ refers to the same row in the French file.
 | Left in, it travels with the file being saved and goes on claiming to describe a file it no longer describes, so MegaPDF and other readers report that file as signed. The document you opened is not changed either way — this reaches only the file being written. And a digital signature says a file has not changed since it was signed: it has never kept anyone from opening this document, so a file saved without it is readable by exactly the same people. | Si se deja, viaja con el archivo guardado y sigue afirmando que describe un archivo que ya no describe, de modo que MegaPDF y otros lectores indican que ese archivo está firmado. El documento que abriste no cambia en ningún caso: esto solo afecta al archivo que se escribe. Y una firma digital indica que un archivo no ha cambiado desde que se firmó: nunca ha impedido que alguien abra este documento, así que un archivo guardado sin ella pueden leerlo exactamente las mismas personas. | nunca “cifrado”: una firma digital no cifra nada |
 | ~~The signature on the original doesn't carry over to this copy.~~ | ~~La firma del original no pasa a esta copia.~~ |  |
 | ~~The original's digital signature doesn't carry over to this copy.~~ | ~~La firma digital del original no pasa a esta copia.~~ |  |
-| The copy carries the original's digital signature, and it is no longer valid. | La copia lleva la firma digital del original, y ya no es válida. |  |
-| Saved. The copy carries the original's digital signature, and it is no longer valid. | Guardado. La copia lleva la firma digital del original, y ya no es válida. | #729 (iOS): lo mismo que la fila anterior, en un solo aviso con “Guardado”, tras cerrarse la hoja de exportación |
+| The copy carries the original's digital signature, and it is no longer valid. | La copia lleva la firma digital del original, y esta ya no es válida. |  |
+| Saved. The copy carries the original's digital signature, and it is no longer valid. | Guardado. La copia lleva la firma digital del original, y esta ya no es válida. | #729 (iOS): lo mismo que la fila anterior, en un solo aviso con “Guardado”, tras cerrarse la hoja de exportación |
 | Saved without the document's digital signature. The document you opened is unchanged. | Guardado sin la firma digital del documento. El documento que abriste no ha cambiado. |  |
 | Save a copy, keeping the invalid signature | Guardar una copia conservando la firma inválida |  |
 | Copy | Copiar |  |
@@ -277,7 +277,7 @@ refers to the same row in the French file.
 | Next word / Previous word | Palabra siguiente / Palabra anterior |  |
 | This field is read-only. | Este campo es de solo lectura. |  |
 | Save as a copy, keeping the invalid signature | Guardar como copia conservando la firma inválida |  |
-| Saved. The copy carries the document's digital signature, and it is no longer valid. | Guardado. La copia lleva la firma digital del documento, y ya no es válida. |  |
+| Saved. The copy carries the document's digital signature, and it is no longer valid. | Guardado. La copia lleva la firma digital del documento, y esta ya no es válida. |  |
 | Change this page? | ¿Modificar esta página? |  |
 | Changing this page may slightly alter parts of it you haven't touched. | Modificar esta página podría alterar ligeramente partes que no has tocado. |  |
 | Unsaved changes | Cambios sin guardar |  |

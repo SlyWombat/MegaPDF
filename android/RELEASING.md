@@ -115,9 +115,11 @@ Open a PDF from Files, Google Drive, Gmail or any app that hands one over — Me
 MegaPDF is deliberately simple: it doesn't bury you in toolbars. It opens, it fixes, it saves. Done.
 ```
 
-**Release notes** [500] (77) — 2.5, from `docs/release-notes/2.5/google-play.md`
+**Release notes** [500] (230) — 2.6, from `docs/release-notes/2.6/google-play.md`
 ```
-Security update: MegaPDF's PDF engine now includes the latest security fixes.
+Redaction now also removes the hidden copy some forms carry, and finds the redacted words in more bookmarks and attached files.
+
+Exporting to Markdown can now read scanned pages, and headings, lists and bold text come out cleaner.
 ```
 
 ### Français (Canada) — `fr-CA`
@@ -174,9 +176,11 @@ Ouvrez un PDF depuis Fichiers, Google Drive, Gmail ou toute application qui en r
 MegaPDF est volontairement simple : il ne vous noie pas sous les barres d'outils. Il ouvre, il corrige, il enregistre. Terminé.
 ```
 
-**Release notes** [500] (107) — 2.5, from `docs/release-notes/2.5/google-play.md`
+**Release notes** [500] (301) — 2.6, from `docs/release-notes/2.6/google-play.md`
 ```
-Mise à jour de sécurité : le moteur PDF de MegaPDF comprend maintenant les derniers correctifs de sécurité.
+Le caviardage retire maintenant aussi la copie cachée que contiennent certains formulaires, et trouve les mots caviardés dans davantage de signets et de fichiers joints.
+
+L'exportation en Markdown peut maintenant lire les pages numérisées, et les titres, les listes et le texte en gras sont plus nets.
 ```
 
 ### Français (France) — `fr-FR`
@@ -233,9 +237,11 @@ Ouvrez un PDF depuis Fichiers, Google Drive, Gmail ou toute application qui en r
 MegaPDF est volontairement simple : il ne vous noie pas sous les barres d'outils. Il ouvre, il corrige, il enregistre. Terminé.
 ```
 
-**Release notes** [500] (107) — 2.5, from `docs/release-notes/2.5/google-play.md`
+**Release notes** [500] (301) — 2.6, from `docs/release-notes/2.6/google-play.md`
 ```
-Mise à jour de sécurité : le moteur PDF de MegaPDF comprend maintenant les derniers correctifs de sécurité.
+Le caviardage retire maintenant aussi la copie cachée que contiennent certains formulaires, et trouve les mots caviardés dans davantage de signets et de fichiers joints.
+
+L'exportation en Markdown peut maintenant lire les pages numérisées, et les titres, les listes et le texte en gras sont plus nets.
 ```
 
 ### Español (Latinoamérica) — `es-419`
@@ -292,9 +298,11 @@ Abre un PDF desde Archivos, Google Drive, Gmail o cualquier aplicación que te e
 MegaPDF es deliberadamente simple: no te entierra en barras de herramientas. Abre, corrige, guarda. Listo.
 ```
 
-**Release notes** [500] (110) — 2.5, from `docs/release-notes/2.5/google-play.md`
+**Release notes** [500] (284) — 2.6, from `docs/release-notes/2.6/google-play.md`
 ```
-Actualización de seguridad: el motor PDF de MegaPDF ahora incluye las correcciones de seguridad más recientes.
+La censura ahora también quita la copia oculta que llevan algunos formularios y encuentra las palabras censuradas en más marcadores y archivos adjuntos.
+
+La exportación a Markdown ahora puede leer páginas escaneadas, y los títulos, las listas y el texto en negrita quedan más limpios.
 ```
 
 ### Español (España) — `es-ES`
@@ -351,9 +359,11 @@ Abre un PDF desde Archivos, Google Drive, Gmail o cualquier aplicación que te e
 MegaPDF es deliberadamente simple: no te entierra en barras de herramientas. Abre, corrige, guarda. Listo.
 ```
 
-**Release notes** [500] (110) — 2.5, from `docs/release-notes/2.5/google-play.md`
+**Release notes** [500] (284) — 2.6, from `docs/release-notes/2.6/google-play.md`
 ```
-Actualización de seguridad: el motor PDF de MegaPDF ahora incluye las correcciones de seguridad más recientes.
+La censura ahora también quita la copia oculta que llevan algunos formularios y encuentra las palabras censuradas en más marcadores y archivos adjuntos.
+
+La exportación a Markdown ahora puede leer páginas escaneadas, y los títulos, las listas y el texto en negrita quedan más limpios.
 ```
 
 <!-- /copy-by-language -->

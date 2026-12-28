@@ -106,9 +106,11 @@ MegaPDF is deliberately simple: it doesn't bury you in toolbars. It opens, it fi
 pdf,sign,signature,fill,form,checkbox,esign,editor,search,document,annotate,fill and sign,reader
 ```
 
-**What's new** [4000] (77) — 2.5, from `docs/release-notes/2.5/app-store.md`
+**What's new** [4000] (230) — 2.6, from `docs/release-notes/2.6/app-store.md`
 ```
-Security update: MegaPDF's PDF engine now includes the latest security fixes.
+Redaction now also removes the hidden copy some forms carry, and finds the redacted words in more bookmarks and attached files.
+
+Exporting to Markdown can now read scanned pages, and headings, lists and bold text come out cleaner.
 ```
 
 **Screenshot captions** (optional overlay text) — iPhone 6.9", 9 files, in this order
@@ -201,9 +203,11 @@ MegaPDF est volontairement simple : il ne vous noie pas sous les barres d'outil
 pdf,signer,signature,remplir,formulaire,case,cocher,éditeur,recherche,document,annoter,lecture
 ```
 
-**What's new** [4000] (107) — 2.5, from `docs/release-notes/2.5/app-store.md`
+**What's new** [4000] (301) — 2.6, from `docs/release-notes/2.6/app-store.md`
 ```
-Mise à jour de sécurité : le moteur PDF de MegaPDF comprend maintenant les derniers correctifs de sécurité.
+Le caviardage retire maintenant aussi la copie cachée que contiennent certains formulaires, et trouve les mots caviardés dans davantage de signets et de fichiers joints.
+
+L'exportation en Markdown peut maintenant lire les pages numérisées, et les titres, les listes et le texte en gras sont plus nets.
 ```
 
 **Screenshot captions** (optional overlay text) — iPhone 6.9", 9 files, in this order
@@ -296,9 +300,11 @@ MegaPDF est volontairement simple : il ne vous noie pas sous les barres d'outil
 pdf,signer,signature,remplir,formulaire,case,cocher,éditeur,recherche,document,annoter,lecture
 ```
 
-**What's new** [4000] (107) — 2.5, from `docs/release-notes/2.5/app-store.md`
+**What's new** [4000] (301) — 2.6, from `docs/release-notes/2.6/app-store.md`
 ```
-Mise à jour de sécurité : le moteur PDF de MegaPDF comprend maintenant les derniers correctifs de sécurité.
+Le caviardage retire maintenant aussi la copie cachée que contiennent certains formulaires, et trouve les mots caviardés dans davantage de signets et de fichiers joints.
+
+L'exportation en Markdown peut maintenant lire les pages numérisées, et les titres, les listes et le texte en gras sont plus nets.
 ```
 
 **Screenshot captions** (optional overlay text) — iPhone 6.9", 9 files, in this order
@@ -391,9 +397,11 @@ MegaPDF es deliberadamente simple: no te entierra en barras de herramientas. Abr
 llenar,completar,formulario,casilla,editor,buscar,documento,anotar,lector,censurar,contrato
 ```
 
-**What's new** [4000] (110) — 2.5, from `docs/release-notes/2.5/app-store.md`
+**What's new** [4000] (284) — 2.6, from `docs/release-notes/2.6/app-store.md`
 ```
-Actualización de seguridad: el motor PDF de MegaPDF ahora incluye las correcciones de seguridad más recientes.
+La censura ahora también quita la copia oculta que llevan algunos formularios y encuentra las palabras censuradas en más marcadores y archivos adjuntos.
+
+La exportación a Markdown ahora puede leer páginas escaneadas, y los títulos, las listas y el texto en negrita quedan más limpios.
 ```
 
 **Screenshot captions** (optional overlay text) — iPhone 6.9", 9 files, in this order
@@ -486,9 +494,11 @@ MegaPDF es deliberadamente simple: no te entierra en barras de herramientas. Abr
 rellenar,completar,formulario,casilla,editor,buscar,documento,anotar,lector,censurar,contrato
 ```
 
-**What's new** [4000] (110) — 2.5, from `docs/release-notes/2.5/app-store.md`
+**What's new** [4000] (284) — 2.6, from `docs/release-notes/2.6/app-store.md`
 ```
-Actualización de seguridad: el motor PDF de MegaPDF ahora incluye las correcciones de seguridad más recientes.
+La censura ahora también quita la copia oculta que llevan algunos formularios y encuentra las palabras censuradas en más marcadores y archivos adjuntos.
+
+La exportación a Markdown ahora puede leer páginas escaneadas, y los títulos, las listas y el texto en negrita quedan más limpios.
 ```
 
 **Screenshot captions** (optional overlay text) — iPhone 6.9", 9 files, in this order
