@@ -1581,15 +1581,16 @@ area = "Saving and output"
 [feature.windows]
 presence = "present"
 entry = "src/MegaPDF.App/DocumentViewModel.cs::Strings.MarkdownDocumentFilter"
-coverage = "engine"
+coverage = "ui"
 tests = [
   "core/tests/core_tests.cpp::test_write_text_recognised",
   "tests/MegaPDF.Core.Tests/DocumentTextExportTests.cs::Markdown",
   "tests/MegaPDF.Core.Tests/BlockImageBindingTests.cs::BlockImage",
   "tests/MegaPDF.Core.Tests/SaveAsExportTests.cs::Export",
+  ".github/workflows/ci.yml::Run-Check \"scan-search\"",
 ]
 manual = "TESTING.md::**Save As → Markdown**"
-note = "the goldens and the extension-to-kind rule are tested; nothing checks the PDF is left untouched except by hand (#386)."
+note = "the goldens and the extension-to-kind rule are tested; the scan-search state exports a scan with each answer to the offer to read it, and checks the document is unchanged (#386, #683). The picker itself is by hand only."
 [feature.macos]
 presence = "present"
 entry = "src/MegaPDF.Avalonia/ViewModels/DocumentViewModel.cs::ExportMarkdownAsync"

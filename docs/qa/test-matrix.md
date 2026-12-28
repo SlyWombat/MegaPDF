@@ -17,7 +17,7 @@ Each cell says two things and both are checked against the code:
 | `GAP` | the feature is **missing** where it should exist — the #571 shape |
 | `+m` | a by-hand step in `TESTING.md` / `docs/RELEASING.md` covers it too |
 
-235 pairings: 146 UI, 59 eng, 12 —, 14 n/a, 4 GAP.
+235 pairings: 147 UI, 58 eng, 12 —, 14 n/a, 4 GAP.
 
 This map is about *what is covered*, not whether the covering tests pass — that is the
 other jobs' business — and it does not replace the by-hand pass in `docs/RELEASING.md`
@@ -58,7 +58,7 @@ The feature is reachable and no test in CI touches it.
 | Print (`print`) | windows | nothing automated touches printing on Windows: no self-test state, no core test of PdfPrinter, and tools/windows-qa's print flow is manual. | — |
 | A small side indicator of scroll position, including in reading mode (`scroll-position-indicator`) | ios | pre-existing: SwiftUI's default fading scroll indicator, never overridden by `.scrollIndicators(...)` anywhere in the app, so reading mode (which hides only the nav/bottom bars and the tool strip) leaves it exactly as it is outside reading mode. The page list is one continuous ScrollView/LazyVStack over every page, so the indicator is whole-document position. Nothing automated asserts the indicator itself — it is not exposed to the accessibility tree XCUITest reads, the same reason ViewerZoomUITests has to sleep 1.5s for it to fade rather than assert on it directly. | — |
 
-### Engine only — this platform's own path is untested (59)
+### Engine only — this platform's own path is untested (58)
 
 The shared core proves the operation. Nothing proves this platform reaches it correctly, which is where #401 and #412 lived.
 
@@ -105,7 +105,6 @@ The shared core proves the operation. Nothing proves this platform reaches it co
 | Redact — the refusal path ("nothing was removed") (`redact-refusal`) | linux | same as macOS. | — |
 | Redact — the refusal path ("nothing was removed") (`redact-refusal`) | macos | the self-test applies successfully; it never makes the engine refuse, so the message the user would read is unchecked in ci.yml. | — |
 | Redact — the refusal path ("nothing was removed") (`redact-refusal`) | windows | no .NET test produces a real refusal — the native suite and tools/stress/redaction-battery.sh are the only places one is seen. What this map's own test does cover is the quieter half: a mark over empty space must report zero removed and leave what is beside it alone, so a zero cannot mean nothing looked (the #567 shape). | — |
-| Export as Markdown (`export-markdown`) | windows | the goldens and the extension-to-kind rule are tested; nothing checks the PDF is left untouched except by hand (#386). | — |
 | Password — set, change, remove, and opening a protected document (`password`) | android | no instrumented test opens the password sheet. | — |
 | Password — set, change, remove, and opening a protected document (`password`) | ios | set-password and wrong-password-then-remove are real UI tests, and both are excluded from CI — the only platform with a UI test for this and it does not run. | — |
 | Password — set, change, remove, and opening a protected document (`password`) | linux | same as macOS. | — |
@@ -182,7 +181,7 @@ The shared core proves the operation. Nothing proves this platform reaches it co
 |---|---|---|---|---|---|
 | **Save (overwrite in place)** | UI+m | UI+m | UI+m | eng | UI |
 | **Save a copy / Save As** | eng+m | UI+m | UI+m | UI | UI |
-| **Export as Markdown** | eng+m | UI+m | UI+m | UI | UI |
+| **Export as Markdown** | UI+m | UI+m | UI+m | UI | UI |
 | **Share** | n/a | n/a | n/a | eng+m | UI+m |
 | **Password — set, change, remove, and opening a protected document** | UI | eng | eng | eng | eng |
 | **A withheld permission is said out loud, and the person may continue** | GAP | GAP | GAP | GAP | UI |
@@ -489,7 +488,7 @@ counters for two whole battery runs before #567's reporting fix.
 
 ### Export as Markdown (`export-markdown`)
 
-- **Windows** — eng+m. coverage: engine only. reachable from `src/MegaPDF.App/DocumentViewModel.cs::Strings.MarkdownDocumentFilter`. tests: `core/tests/core_tests.cpp::test_write_text_recognised`, `tests/MegaPDF.Core.Tests/DocumentTextExportTests.cs::Markdown`, `tests/MegaPDF.Core.Tests/BlockImageBindingTests.cs::BlockImage`, `tests/MegaPDF.Core.Tests/SaveAsExportTests.cs::Export`. by hand: `TESTING.md::**Save As → Markdown**`. the goldens and the extension-to-kind rule are tested; nothing checks the PDF is left untouched except by hand (#386).
+- **Windows** — UI+m. coverage: UI/VM. reachable from `src/MegaPDF.App/DocumentViewModel.cs::Strings.MarkdownDocumentFilter`. tests: `core/tests/core_tests.cpp::test_write_text_recognised`, `tests/MegaPDF.Core.Tests/DocumentTextExportTests.cs::Markdown`, `tests/MegaPDF.Core.Tests/BlockImageBindingTests.cs::BlockImage`, `tests/MegaPDF.Core.Tests/SaveAsExportTests.cs::Export`, `.github/workflows/ci.yml::Run-Check "scan-search"`. by hand: `TESTING.md::**Save As → Markdown**`. the goldens and the extension-to-kind rule are tested; the scan-search state exports a scan with each answer to the offer to read it, and checks the document is unchanged (#386, #683). The picker itself is by hand only.
 - **macOS** — UI+m. coverage: UI/VM. reachable from `src/MegaPDF.Avalonia/ViewModels/DocumentViewModel.cs::ExportMarkdownAsync`. tests: `core/tests/core_tests.cpp::test_write_text_recognised`, `tests/MegaPDF.Core.Tests/DocumentTextExportTests.cs::Markdown`, `tests/MegaPDF.Core.Tests/SaveAsExportTests.cs::Export`, `src/MegaPDF.Avalonia/ScanSearchCheck.cs::RunExport`. by hand: `TESTING.md::**Save As → Markdown**`. the self-test exports and checks the dot and the busy wording (#386), and exports a scan with each answer to the offer to read it, with a scripted recogniser (#683).
 - **Linux** — UI+m. coverage: UI/VM. reachable from `src/MegaPDF.Avalonia/ViewModels/DocumentViewModel.cs::ExportMarkdownAsync`. tests: `core/tests/core_tests.cpp::test_write_text_recognised`, `tests/MegaPDF.Core.Tests/DocumentTextExportTests.cs::Markdown`, `tests/MegaPDF.Core.Tests/SaveAsExportTests.cs::Export`, `src/MegaPDF.Avalonia/ScanSearchCheck.cs::RunExport`. by hand: `TESTING.md::**Save As → Markdown**`. same as macOS, but there is no recogniser: the export says the scanned pages were not read (#683).
 - **iOS/iPadOS** — UI. coverage: UI/VM. reachable from `ios/MegaPDF/ViewerView.swift::Export as Markdown`. tests: `core/tests/core_tests.cpp::test_write_text_recognised`, `ios/MegaPDFUITests/MarkdownExportUITests.swift::class`, `ios/ui-test-lanes.txt::iphone/MarkdownExportUITests`, `ios/MegaPDFUITests/SaveACopyExportUITests.swift::testBothExportsPresentTheirSheetInOneSession`, `ios/ui-test-lanes.txt::iphone/SaveACopyExportUITests`, `ios/MegaPDFTests/StructureExportTests.swift::class`. #589: iOS exports Markdown through the same single file exporter Save a copy uses, so the test that drives both in one session is cited by both cells — one exporter serving the wrong kind would send this result to the wrong completion, and the alert would read "Saved" rather than "Exported".

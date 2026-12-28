@@ -84,11 +84,13 @@ document had unsaved changes the dot stays and closing still asks. A scanned pag
 text to give and is written as a one-line note. Open the `.md` in any text editor and
 check it reads like the document.
 
-On the Mac, if some pages are scans, MegaPDF asks after you choose the file whether to read them
+On Windows and the Mac, if some pages are scans, MegaPDF asks after you choose the file whether to read them
 first (#683). **Read and export** counts the pages in the busy strip and quotes what it read under
 a note that it may contain mistakes. **Export without reading** gives the one-line notes. **Cancel**,
 Escape, or **Stop** part-way leaves no file, and leaves a file you chose to replace as it was. On
 Linux there is no text recognition: nothing is asked, and the status line says the pages were not read.
+Windows with no text-recognition language does the same, in a notice at the bottom of the page. After
+Cancel or Stop on Windows with a new name, check that no empty `.md` file is left.
 
 **Text** — click any text and type. Enter or clicking elsewhere applies; Esc cancels.
 Clearing all the text deletes it. Ctrl+Z / Ctrl+Y undo and redo everything.

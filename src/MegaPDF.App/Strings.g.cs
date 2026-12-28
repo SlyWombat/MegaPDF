@@ -775,6 +775,27 @@ public static partial class Strings
     /// <summary>Saved {0}</summary>
     public static string SavedAnnouncement(object? arg0) => string.Format(CultureInfo.CurrentCulture, Get("SavedAnnouncement"), arg0);
 
+    /// <summary>Exported {0}. Its scanned pages weren't read: this computer has no text recognition.</summary>
+    public static string ExportedScansNotRead(object? arg0) => string.Format(CultureInfo.CurrentCulture, Get("ExportedScansNotRead"), arg0);
+
+    /// <summary>Read the scanned pages?</summary>
+    public static string ReadScansTitle => Get("ReadScansTitle");
+
+    /// <summary>One page of this document is a scanned image with no text. MegaPDF can read it with this computer's text recognition and put the text in the export. Reading takes about a second, and the text may contain mistakes.</summary>
+    public static string ReadScansBodyOne => Get("ReadScansBodyOne");
+
+    /// <summary>{0} pages of this document are scanned images with no text. MegaPDF can read them with this computer's text recognition and put the text in the export. Reading takes about a second a page, and the text may contain mistakes.</summary>
+    public static string ReadScansBodyMany(object? arg0) => string.Format(CultureInfo.CurrentCulture, Get("ReadScansBodyMany"), arg0);
+
+    /// <summary>Read and export</summary>
+    public static string ReadScansRead => Get("ReadScansRead");
+
+    /// <summary>Export without reading</summary>
+    public static string ReadScansWithoutReading => Get("ReadScansWithoutReading");
+
+    /// <summary>Reading scanned pages…</summary>
+    public static string BusyReadingScans => Get("BusyReadingScans");
+
     /// <summary>Exported {0}</summary>
     public static string ExportedAnnouncement(object? arg0) => string.Format(CultureInfo.CurrentCulture, Get("ExportedAnnouncement"), arg0);
 

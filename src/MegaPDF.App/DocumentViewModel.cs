@@ -2789,13 +2789,7 @@ public partial class DocumentViewModel(Func<Window> host, AppSettings settings, 
         {
             try
             {
-                using (Busy.Begin(Strings.BusyExportingMarkdown))
-                    await Task.Run(() => AtomicFileWriter.Write(file.Path, stream => document.WriteMarkdown(stream)));
-                // One-way export (#386): a .md can't hold the edits a re-open would need, so
-                // this never becomes DocumentPath and never clears HasUnsavedChanges — the
-                // "Unsaved changes" close prompt must stay accurate about the PDF, which this
-                // did not save. See SaveAsExport.ClearsUnsavedChanges.
-                Announced?.Invoke(Strings.ExportedAnnouncement(Path.GetFileName(file.Path)));
+                await ExportMarkdownAsync(document, file.Path, AskReadScansAsync);
             }
             catch (Exception ex)
             {
