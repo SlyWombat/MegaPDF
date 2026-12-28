@@ -452,6 +452,29 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _status = Strings.OpenToGetStarted;
 
+    /// <summary>A status somebody who cannot see the line has to hear (#727).</summary>
+    internal event Action<string>? StatusAnnounced;
+
+    /// <summary>See <see cref="SetStatusQuietly"/>.</summary>
+    private bool _quietStatus;
+
+    partial void OnStatusChanged(string value)
+    {
+        if (!_quietStatus && !string.IsNullOrEmpty(value))
+            StatusAnnounced?.Invoke(value);
+    }
+
+    /// <summary>
+    /// A status that is not said aloud: the item that just took the focus, which a screen reader reads
+    /// itself, and "Ready.", which is no result and would be said before "Reading mode on".
+    /// </summary>
+    private void SetStatusQuietly(string value)
+    {
+        _quietStatus = true;
+        try { Status = value; }
+        finally { _quietStatus = false; }
+    }
+
     /// <summary>
     /// Display scale of the monitor the window is on. Set by the view; feeding it into
     /// the raster is what keeps a page sharp on a retina Mac instead of upscaled.
@@ -1494,7 +1517,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
                 var (bounds, kind) = regions[next];
                 PageFocus = new FocusedRegion(pageIndex, next, bounds, kind);
                 FocusScrollRequested?.Invoke(pageIndex, bounds);
-                Status = PageFocus.Describe(IsCheckedAt(pageIndex, bounds, kind));
+                SetStatusQuietly(PageFocus.Describe(IsCheckedAt(pageIndex, bounds, kind)));
                 return;
             }
 
@@ -1590,7 +1613,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
             PageFocus = new FocusedRegion(pageIndex, i, bounds, kind);
             FormTabActive = true;
             FocusScrollRequested?.Invoke(pageIndex, bounds);
-            Status = PageFocus.Describe(IsCheckedAt(pageIndex, bounds, kind));
+            SetStatusQuietly(PageFocus.Describe(IsCheckedAt(pageIndex, bounds, kind)));
             return true;
         }
         return false;
@@ -2008,7 +2031,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ModeHint));
         OnPropertyChanged(nameof(IsModeActive));
         if (mode == PageMode.Select)
-            Status = Strings.Ready;
+            SetStatusQuietly(Strings.Ready);
         else
             PreparePageCheck(CurrentPage - 1); // a tool armed: its page's #139 check starts now (#145)
     }

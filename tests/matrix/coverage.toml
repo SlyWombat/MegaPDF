@@ -2311,15 +2311,17 @@ entry = "src/MegaPDF.Avalonia/Platform/ScreenReader.cs::IsRunning"
 coverage = "ui"
 tests = [
   "src/MegaPDF.Avalonia/Program.cs::CheckToolbarMenus",
+  "src/MegaPDF.Avalonia/Program.cs::CheckStatusIsSpoken",
   "tests/MegaPDF.Core.Tests/PageReadingOrderTests.cs::ReadingOrder",
 ]
-note = "automation peers, names and children for the toolbar pickers, the find bar and the recents rows (#144)."
+note = "automation peers, names and children for the toolbar pickers, the find bar and the recents rows (#144); the status line is handed to AppKit's announcement request once per result (#727). VoiceOver itself is by hand."
 [feature.linux]
 presence = "present"
 entry = "src/MegaPDF.Avalonia/Platform/ScreenReader.cs::IsRunning"
 coverage = "ui"
 tests = [
   "src/MegaPDF.Avalonia/Program.cs::CheckToolbarMenus",
+  "src/MegaPDF.Avalonia/Program.cs::CheckStatusIsSpoken",
   "tests/MegaPDF.Core.Tests/PageReadingOrderTests.cs::ReadingOrder",
 ]
 note = "as macOS; Orca itself is by hand."
