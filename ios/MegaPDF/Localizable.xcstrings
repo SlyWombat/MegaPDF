@@ -442,13 +442,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld páginas son imágenes escaneadas sin texto. El reconocimiento de texto puede leerlas en este dispositivo, alrededor de un segundo por página. El texto puede contener errores."
+            "value" : "%lld páginas son imágenes escaneadas sin texto. El reconocimiento de texto puede leerlas en este dispositivo; tarda alrededor de un segundo por página. El texto puede contener errores."
           }
         },
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld páginas son imágenes escaneadas sin texto. El reconocimiento de texto puede leerlas en este dispositivo, alrededor de un segundo por página. El texto puede contener errores."
+            "value" : "%lld páginas son imágenes escaneadas sin texto. El reconocimiento de texto puede leerlas en este dispositivo; tarda alrededor de un segundo por página. El texto puede contener errores."
           }
         },
         "fr" : {
@@ -4592,13 +4592,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una página es una imagen escaneada sin texto. El reconocimiento de texto puede leerla en este dispositivo en alrededor de un segundo. El texto puede contener errores."
+            "value" : "Una página es una imagen escaneada sin texto. El reconocimiento de texto puede leerla en este dispositivo, en alrededor de un segundo. El texto puede contener errores."
           }
         },
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una página es una imagen escaneada sin texto. El reconocimiento de texto puede leerla en este dispositivo en alrededor de un segundo. El texto puede contener errores."
+            "value" : "Una página es una imagen escaneada sin texto. El reconocimiento de texto puede leerla en este dispositivo, en alrededor de un segundo. El texto puede contener errores."
           }
         },
         "fr" : {
@@ -6796,13 +6796,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardado. La copia lleva la firma digital del original, y ya no es válida."
+            "value" : "Guardado. La copia lleva la firma digital del original, y esta ya no es válida."
           }
         },
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardado. La copia lleva la firma digital del original, y ya no es válida."
+            "value" : "Guardado. La copia lleva la firma digital del original, y esta ya no es válida."
           }
         },
         "fr" : {

@@ -960,7 +960,7 @@
     <comment>ES-REVIEW #724 — new, not yet read by the reviewer. #476, #481: the signed-document save warning's deliberate, secondary action</comment>
   </data>
   <data name="SignatureNotCarriedNotice" xml:space="preserve">
-    <value>La copia lleva la firma digital del original, y ya no es válida.</value>
+    <value>La copia lleva la firma digital del original, y esta ya no es válida.</value>
     <comment>ES-REVIEW #724 — new, not yet read by the reviewer. #476, #481, #576: said once, quietly, after a Save a copy that kept the signature. It used to say the signature "doesn't carry over to this copy", which #576 measured as untrue — the signature dictionary does carry over, and the copy reports as signed when it is reopened</comment>
   </data>
   <data name="SignatureRemovedNotice" xml:space="preserve">
