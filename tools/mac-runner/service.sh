@@ -54,6 +54,11 @@ install() {
   # PATH and lose Homebrew (xcodegen).
   echo "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" > "$RUNNER/.path"
 
+  # launchd's program is /bin/bash, with runsvc.sh as its argument, not runsvc.sh itself (#854).
+  # After the macOS 27.2.1 reboot the agent never started, while the log-pruning agent below,
+  # which already goes through /bin/bash, ran. The theory: at boot, launchd checks the program it
+  # starts, and an unsigned script fails where Apple's signed shell passes. bash running the
+  # script keeps its SIGTERM-to-SIGINT trap, so KeepAlive and self-update behave as before.
   cat > "$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -63,6 +68,7 @@ install() {
   <string>$LABEL</string>
   <key>ProgramArguments</key>
   <array>
+    <string>/bin/bash</string>
     <string>$RUNNER/runsvc.sh</string>
   </array>
   <key>WorkingDirectory</key>

@@ -152,15 +152,23 @@ Notes on how it is set up, and why each part is the way it is:
   CoreSimulator works; a LaunchDaemon has no such session. It runs the runner's
   own service host, `runsvc.sh`, with `KeepAlive` on an unsuccessful exit and a
   30-second throttle, so it comes back after a crash and after a self-update.
+  **launchd starts `/bin/bash` with `runsvc.sh` as its argument**, not the script
+  itself (#854). After the macOS 27.2.1 reboot the agent never started, while the
+  log-pruning agent, which already went through `/bin/bash`, ran. The theory is
+  that at boot launchd refuses to start an unsigned script as the program, where
+  Apple's signed shell passes; a `kickstart -k` by hand had always worked.
   **It deliberately does not set `SessionCreate`**, which the runner's own
   template (`bin/actions.runner.plist.template`) does: that starts the job in a
   new security session, outside the login session that the simulators and the
   login keychain belong to. So never use the runner's `svc.sh install`; it
   brings `SessionCreate` back and loads with `launchctl load`, which from SSH
   lands in the SSH session's domain. `service.sh` uses `launchctl bootstrap
-  gui/502` only. After a reboot the agent starts at the `claude` auto-login
-  with nobody involved. The house restart window waits for `xcodebuild` and
-  `xctest` to finish before it restarts (house-network-ops#426).
+  gui/502` only. After a reboot the agent should start at the `claude` auto-login
+  with nobody involved. **Until #854 records a reboot it came back from by
+  itself, check after every reboot:** `service.sh status`, then the runners API
+  above for `mac-mini-megapdf` online; if it is not, `service.sh restart`. The
+  house restart window waits for `xcodebuild` and `xctest` to finish before it
+  restarts (house-network-ops#426).
 - **This machine is shared, and that is the main running cost.** The 2026-10-01
   measurement ran while another agent was building on the Mac, at load average
   11. A CI job here competes with whoever is using the Mac, in both directions.
@@ -252,7 +260,8 @@ When that upgrade is scheduled:
 
 1. `gh variable set MAC_SELF_HOSTED --body off` before the upgrade.
 2. After it, `service.sh status`. The agent survives an OS upgrade, because it
-   lives in `~/Library/LaunchAgents`.
+   lives in `~/Library/LaunchAgents`, but an upgrade ends in a reboot: check that
+   `mac-mini-megapdf` is online, and `service.sh restart` if it is not (#854).
 3. Run the § Recipes build-and-test recipe by hand.
 4. `gh workflow run ios-ci.yml -f runner=self-hosted --ref main`, and compare it
    with a hosted run of the same commit. The hosted image may still be on Xcode
