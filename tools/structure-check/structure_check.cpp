@@ -87,6 +87,7 @@
 #include <vector>
 
 #include "megapdf_core.h"
+#include "megapdf_letters.h"
 #include "fpdfview.h"
 #include "fpdf_text.h"
 #include "fpdf_edit.h"
@@ -173,7 +174,7 @@ std::vector<Token> Tokenize(const std::vector<unsigned int>& codepoints) {
 //   - a character PDFium itself flags as a hyphen (FPDFText_IsHyphen -- the exact test
 //     megapdf_structure.cpp's own ReadChars uses to set Char::is_hyphen, and the reason such a
 //     character's own GetUnicode often reads back as 2, not its real code point) is joinable
-//     only when the next real character is ASCII lowercase -- the same "next line starts
+//     only when the next real character is lowercase (IsLowerLetter, #756) -- the same "next line starts
 //     lowercase" test BuildPieces uses to decide `strip`.
 // A literal ASCII hyphen (U+002D) or Unicode hyphen (U+2010) that FPDFText_IsHyphen does NOT
 // flag is deliberately left alone, even when the following character is lowercase: without
@@ -186,8 +187,6 @@ std::vector<Token> Tokenize(const std::vector<unsigned int>& codepoints) {
 // fixed that regression.) BuildPieces' own literal-hyphen fallback (used when a line's last
 // character is a plain '-'/U+2010 that PDFium's IsHyphen missed) has no raw-side equivalent
 // here for the same reason; those rarer cases are left unmatched, same as before this fix.
-bool IsAsciiLowerCp(unsigned int c) { return c >= 'a' && c <= 'z'; }
-
 bool IsWhitespaceCpLocal(unsigned int c) {
     return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == 0x00A0 || c == 0x2028 || c == 0x2029 ||
            (c >= 0x2000 && c <= 0x200B) || c == 0x202F || c == 0x205F || c == 0x3000;
@@ -213,7 +212,7 @@ std::vector<unsigned int> JoinLineWrapHyphens(FPDF_TEXTPAGE textpage, int char_c
                 if (FPDFText_IsGenerated(textpage, j) == 1) continue;
                 const unsigned int next_cp = FPDFText_GetUnicode(textpage, j);
                 if (next_cp == 0 || IsWhitespaceCpLocal(next_cp)) continue;
-                join = IsAsciiLowerCp(next_cp);
+                join = IsLowerLetter(next_cp);
                 break;
             }
         }
@@ -2348,7 +2347,7 @@ void RunGarbageOnDoc(const std::string& pdf, const std::string& dump_dir, const 
 // DIFFERENT blocks is therefore one reference token and two engine tokens. This mode measures
 // that, from the public API only (no core change):
 //   (a) bb_hyphen: consecutive content blocks A, B on a page where A's text ends in U+002D or
-//       U+2010 right after a word code point and B's text begins with an ASCII lowercase letter
+//       U+2010 right after a word code point and B's text begins with a lowercase letter
 //       (what JoinLineWrapHyphens would have joined). Bucketed by kind pair, the left-edge
 //       difference in body-size ems (rounded to 0.5), whether A is a single line, whether B is
 //       below A and whether the two overlap horizontally.
@@ -2499,7 +2498,7 @@ int RunHyphenDiag(const std::string& pdf, const std::string& dump_dir, const std
             if (A.b.kind == MEGAPDF_BLOCK_FIGURE || A.b.kind == MEGAPDF_BLOCK_PAGE_IMAGE) continue;
             if (B.b.kind == MEGAPDF_BLOCK_FIGURE || B.b.kind == MEGAPDF_BLOCK_PAGE_IMAGE) continue;
             if (!IsHyphenCpHd(A.text.back()) || !IsWordCodepoint(A.text[A.text.size() - 2])) continue;
-            if (!IsAsciiLowerCp(B.text.front())) continue;
+            if (!IsLowerLetter(B.text.front())) continue;
             if (toks[i].empty() || toks[i + 1].empty()) continue;
             page_bb++;
             const double ld = body_size > 0 ? (A.b.bounds.left - B.b.bounds.left) / body_size : 0;

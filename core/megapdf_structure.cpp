@@ -355,7 +355,6 @@ bool IsRomanLetter(unsigned int cp) {
 }
 bool IsAsciiDigit(unsigned int cp) { return cp >= '0' && cp <= '9'; }
 bool IsAsciiLetter(unsigned int cp) { return (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z'); }
-bool IsAsciiLower(unsigned int cp) { return cp >= 'a' && cp <= 'z'; }
 
 bool IsWhitespaceCp(unsigned int cp) {
     return cp == ' ' || cp == '\t' || cp == '\r' || cp == '\n' || cp == 0x00A0 || cp == 0x2028 || cp == 0x2029 ||
@@ -1709,7 +1708,7 @@ std::vector<Piece> BuildPieces(const TextView& v, const std::vector<int>& line_i
                 hyphen_join = true;
                 if (!next_line.words.empty()) {
                     const auto next_cps = WordCodepoints(v.chars, v.words[static_cast<size_t>(next_line.words[0])]);
-                    strip = !next_cps.empty() && IsAsciiLower(next_cps[0]);
+                    strip = !next_cps.empty() && IsLowerLetter(next_cps[0]);
                 }
             }
             if (hyphen_join) {
@@ -2650,9 +2649,8 @@ int ComputeConfidence(const PageWork& pw, bool too_many_columns, const std::vect
 //   - the continuation is the character the producer drew right after the hyphen (PDFium's own
 //     order), not merely the next block's first word; see the test below for why.
 //   - the next block is a PARAGRAPH (never a heading, list item or figure) whose first word
-//     starts with an ASCII lowercase letter, BuildPieces' own `strip` test. Uppercase, a digit
-//     or an accented letter leave both blocks alone, which is also what keeps #728/#756's
-//     accented continuation exactly as stranded as it was.
+//     starts with a lower-case letter, BuildPieces' own `strip` test (IsLowerLetter, #756).
+//     Upper case or a digit leaves both blocks alone.
 //   - the prefix's block is a PARAGRAPH or LIST_ITEM.
 // `groups[k]` holds block k's line indices; `content` and `groups` are parallel. A next block
 // whose only content was that word is removed.
@@ -2689,7 +2687,7 @@ void JoinHyphenAcrossBlocks(const PageWork& pw, std::vector<BlockImpl>* content,
         const int next_word_index = b_first.words.front();
         const auto next_cps = WordCodepoints(pw.chars, pw.words[static_cast<size_t>(next_word_index)]);
         if (next_cps.empty()) continue;
-        if (!IsAsciiLower(next_cps[0])) continue;
+        if (!IsLowerLetter(next_cps[0])) continue;
         // The continuation must be what the producer drew NEXT: the character right after the
         // hyphen in PDFium's order (`chars` holds only real, non-whitespace characters, so
         // consecutive indices are consecutive in the content). Without this, a prefix ending a

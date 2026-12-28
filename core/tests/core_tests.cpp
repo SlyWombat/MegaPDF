@@ -55,6 +55,7 @@
 
 #include "megapdf_core.h"
 #include "megapdf_core_testing.h"
+#include "megapdf_letters.h"
 // PDFium itself, as the oracle for what the core reads (#149). On Windows its headers include
 // <windows.h>: keep out the min/max macros and the RPC headers' `small`.
 #ifdef _WIN32
@@ -7134,6 +7135,7 @@ void test_structure_goldens(const std::string& fixtures, const std::string& sche
         {"page-number-in-body", repo + "/structure/page-number-in-body.pdf", 0, 0, MEGAPDF_STRUCTURE_KEEP_FURNITURE},
         {"page-number-tagged", repo + "/structure/page-number-tagged.pdf", 0, 0, MEGAPDF_STRUCTURE_KEEP_FURNITURE},
         {"page-totals", repo + "/structure/page-totals.pdf", 0, 0, MEGAPDF_STRUCTURE_KEEP_FURNITURE},
+        {"hyphen-accented", repo + "/structure/hyphen-accented.pdf", 0, 0, 0},   // #756
         // #664: a bullet glyph that reads back as a letter, and the negative page that stops
         // the repetition rule becoming "the first word of any line is a bullet". See
         // gen_symbol_bullets()'s comment for the shape; test_structure_symbol_bullets()
@@ -7635,6 +7637,7 @@ void test_structure_no_stray_control_characters(const std::string& fixtures, con
         {"page-number-in-body", repo + "/structure/page-number-in-body.pdf", 0},
         {"page-number-tagged", repo + "/structure/page-number-tagged.pdf", 0},
         {"page-totals", repo + "/structure/page-totals.pdf", 0},
+        {"hyphen-accented", repo + "/structure/hyphen-accented.pdf", 0},
         {"symbol-bullets", repo + "/structure/symbol-bullets.pdf", 0},
         {"symbol-bullets-document", repo + "/structure/symbol-bullets-document.pdf", 0},
         {"headings", repo + "/structure/headings.pdf", 0},
@@ -7742,6 +7745,31 @@ bool block_text_has(const megapdf_structure* s, size_t i, const std::string& nee
 }
 
 }  // namespace
+
+// #756: IsLowerLetter against Unicode's own table: every lower-case letter (Ll) up to U+017F except
+// the micro sign, U+00B5, which is a unit and never starts the rest of a word.
+void test_lower_letters() {
+    const unsigned int ranges[][2] = {
+        {0x61,0x7A}, {0xDF,0xF6}, {0xF8,0xFF}, {0x101,0x101}, {0x103,0x103}, {0x105,0x105}, {0x107,0x107},
+        {0x109,0x109}, {0x10B,0x10B}, {0x10D,0x10D}, {0x10F,0x10F}, {0x111,0x111}, {0x113,0x113},
+        {0x115,0x115}, {0x117,0x117}, {0x119,0x119}, {0x11B,0x11B}, {0x11D,0x11D}, {0x11F,0x11F},
+        {0x121,0x121}, {0x123,0x123}, {0x125,0x125}, {0x127,0x127}, {0x129,0x129}, {0x12B,0x12B},
+        {0x12D,0x12D}, {0x12F,0x12F}, {0x131,0x131}, {0x133,0x133}, {0x135,0x135}, {0x137,0x138},
+        {0x13A,0x13A}, {0x13C,0x13C}, {0x13E,0x13E}, {0x140,0x140}, {0x142,0x142}, {0x144,0x144},
+        {0x146,0x146}, {0x148,0x149}, {0x14B,0x14B}, {0x14D,0x14D}, {0x14F,0x14F}, {0x151,0x151},
+        {0x153,0x153}, {0x155,0x155}, {0x157,0x157}, {0x159,0x159}, {0x15B,0x15B}, {0x15D,0x15D},
+        {0x15F,0x15F}, {0x161,0x161}, {0x163,0x163}, {0x165,0x165}, {0x167,0x167}, {0x169,0x169},
+        {0x16B,0x16B}, {0x16D,0x16D}, {0x16F,0x16F}, {0x171,0x171}, {0x173,0x173}, {0x175,0x175},
+        {0x177,0x177}, {0x17A,0x17A}, {0x17C,0x17C}, {0x17E,0x17F},
+    };
+    std::string wrong;
+    for (unsigned int cp = 0; cp <= 0x180; cp++) {
+        bool expected = false;
+        for (const auto& r : ranges) expected = expected || (cp >= r[0] && cp <= r[1]);
+        if (IsLowerLetter(cp) != expected) wrong += " " + std::to_string(cp);
+    }
+    check(wrong.empty(), "lower letters: the same as Unicode's table up to U+0180", wrong);
+}
 
 void test_structure_wrap_hyphen_across_indent() {
     {
@@ -8543,6 +8571,7 @@ void test_write_text_goldens(const std::string& repo, const std::string& expecte
         {"page-number-in-body", repo + "/structure/page-number-in-body.pdf"},
         {"page-number-tagged", repo + "/structure/page-number-tagged.pdf"},
         {"page-totals", repo + "/structure/page-totals.pdf"},
+        {"hyphen-accented", repo + "/structure/hyphen-accented.pdf"},     // #756
     };
     for (const Case& c : cases) test_write_text_golden(c.name, c.path, expected_dir);
 }
@@ -8665,6 +8694,7 @@ void test_write_markdown_goldens(const std::string& repo, const std::string& exp
         {"page-number-in-body", repo + "/structure/page-number-in-body.pdf"},
         {"page-number-tagged", repo + "/structure/page-number-tagged.pdf"},
         {"page-totals", repo + "/structure/page-totals.pdf"},
+        {"hyphen-accented", repo + "/structure/hyphen-accented.pdf"},     // #756
     };
     for (const Case& c : cases) test_write_markdown_golden(c.name, c.path, expected_dir);
 }
@@ -9279,6 +9309,7 @@ void test_markdown_round_trips(const std::string& repo, const std::string& expec
         {"page-number-in-body", repo + "/structure/page-number-in-body.pdf"},
         {"page-number-tagged", repo + "/structure/page-number-tagged.pdf"},
         {"page-totals", repo + "/structure/page-totals.pdf"},
+        {"hyphen-accented", repo + "/structure/hyphen-accented.pdf"},     // #756
     };
     for (const Case& c : cases) test_markdown_round_trip(c.name, c.path, expected_dir);
 }
@@ -11154,6 +11185,7 @@ int main(int argc, char** argv) {
     test_structure_rotated_pages(std::string(MEGAPDF_REPO_FIXTURES));
     test_structure_no_stray_control_characters(argv[1], argv[2], std::string(MEGAPDF_REPO_FIXTURES));
     test_structure_tm_scaled_size(std::string(MEGAPDF_REPO_FIXTURES));
+    test_lower_letters();
     test_structure_wrap_hyphen_across_indent();
     test_structure_cross_block_hyphen();
     test_structure_span_font(std::string(MEGAPDF_REPO_FIXTURES));
