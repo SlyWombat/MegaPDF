@@ -95,4 +95,30 @@ final class StructureExportTests: XCTestCase {
         await engine.freeStructure(structure)
         await engine.close(doc)
     }
+
+    /// #683: what the recogniser read of a scan is quoted under a note, by the core, matching the
+    /// core's own golden (`core/tests/expected/structure/scan-recognised.md`) for the core test's
+    /// three lines: two adjacent, then one after a gap. With nothing read the bytes are
+    /// `writeText`'s, and the scanned page is reported as still to read.
+    func testRecognisedScanMatchesGolden() async throws {
+        let engine = PdfEngine.shared
+        let doc = try await engine.open(try fixture("scan"))
+        defer { Task { await engine.close(doc) } }
+
+        let plain = try await engine.writeText(doc, format: .markdown)
+        let unread = try await engine.writeMarkdownWithScans(doc, recognised: nil)
+        XCTAssertEqual(unread.data, plain, "nothing read: today's export, byte for byte")
+        XCTAssertEqual(unread.unread, [0], "page 1 is only a picture")
+
+        func line(_ text: String, _ bottom: Double, _ top: Double) -> OcrLine {
+            OcrLine(text: text, words: [OcrWord(range: 0..<text.count,
+                                                rect: PdfRect(left: 72, bottom: bottom, right: 300, top: top))])
+        }
+        let read = OcrPage(lines: [line("First line", 700, 712), line("second line", 686, 698),
+                                   line("Third line", 600, 612)])
+        let written = try await engine.writeMarkdownWithScans(doc, recognised: [0: read])
+        XCTAssertEqual(written.unread, [], "nothing is left to read")
+        XCTAssertEqual(String(decoding: written.data, as: UTF8.self),
+                       String(decoding: try golden("scan-recognised", "md"), as: UTF8.self))
+    }
 }

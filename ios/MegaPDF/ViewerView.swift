@@ -19,6 +19,8 @@ struct ViewerView: View {
     let onShrink: () -> Void
     /// Save to Files from the shrink result: the staged copy, for the one file exporter (#589).
     let onSaveShrunk: (URL) -> Void
+    /// A Markdown export staged after the read-scans sheet (#683), for the one file exporter.
+    let onMarkdownReady: (URL) -> Void
     let onClose: () -> Void
 
     @State private var zoom: CGFloat = 1
@@ -48,6 +50,8 @@ struct ViewerView: View {
     @State private var settingsOpen = false
     /// The shrunk copy Save to Files asked for, presented from the result sheet's onDismiss (#593).
     @State private var pendingShrunkSave: URL?
+    /// The read-scans sheet's Export and its switch, acted on from the sheet's onDismiss (#683).
+    @State private var readScansAnswer: (offer: ReadScansOffer, read: Bool)?
 
     // MARK: - reading mode's view state (#506, #512)
 
@@ -636,6 +640,21 @@ struct ViewerView: View {
                 ShrinkReadySheet(ready: ready,
                                  onSaveToFiles: { pendingShrunkSave = ready.url; model.shrinkReady = nil },
                                  onDone: { model.shrinkReady = nil })
+            }
+            // Export as Markdown with scanned pages (#683). Reading, and then the exporter, start
+            // from onDismiss, once this sheet has gone; Cancel and a swipe leave no answer.
+            .sheet(item: $model.readScansOffer, onDismiss: {
+                guard let answer = readScansAnswer else { return model.cancelReadScans() }
+                readScansAnswer = nil
+                Task {
+                    if let url = await model.finishMarkdownExportPreparation(offer: answer.offer, read: answer.read) {
+                        onMarkdownReady(url)
+                    }
+                }
+            }) { offer in
+                ReadScansSheet(pageCount: offer.pages.count,
+                               onExport: { read in readScansAnswer = (offer, read); model.readScansOffer = nil },
+                               onCancel: { model.readScansOffer = nil })
             }
             // The confirmation #173 asks for, before either save path writes anything: what
             // redaction does, that it cannot be undone once saved, and Save a copy as the

@@ -436,6 +436,35 @@
         }
       }
     },
+    "%lld pages are scanned images with no text. Text recognition can read them on this device, about a second a page. The text may contain mistakes." : {
+      "comment" : "Footer under the Read scanned pages switch (#683), when two or more pages are scans; the number is the count. FR-REVIEW #683 — new, not yet read by the reviewer. ES-REVIEW #683 — new, not yet read by the reviewer.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld páginas son imágenes escaneadas sin texto. El reconocimiento de texto puede leerlas en este dispositivo, alrededor de un segundo por página. El texto puede contener errores."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld páginas son imágenes escaneadas sin texto. El reconocimiento de texto puede leerlas en este dispositivo, alrededor de un segundo por página. El texto puede contener errores."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld pages sont des images numérisées sans texte. La reconnaissance de texte peut les lire sur cet appareil, à raison d'environ une seconde par page. Le texte peut contenir des erreurs."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld pages sont des images numérisées sans texte. La reconnaissance de texte peut les lire sur cet appareil, à raison d'environ une seconde par page. Le texte peut contenir des erreurs."
+          }
+        }
+      }
+    },
     "%lld pages deleted." : {
       "comment" : "ES-REVIEW #724 — new, not yet read by the reviewer.",
       "localizations" : {
@@ -3046,6 +3075,35 @@
         }
       }
     },
+    "Export" : {
+      "comment" : "Confirm button of the Export as Markdown sheet (#683): opens the file exporter. FR-REVIEW #683 — new, not yet read by the reviewer. ES-REVIEW #683 — new, not yet read by the reviewer.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter"
+          }
+        }
+      }
+    },
     "Export as Markdown" : {
       "comment" : "More menu and the redact-confirmation dialog (#386): a one-way, lossy text export of the document, not a Save-a-copy PDF variant. ES-REVIEW #724 — new, not yet read by the reviewer.",
       "localizations" : {
@@ -4528,6 +4586,35 @@
         }
       }
     },
+    "One page is a scanned image with no text. Text recognition can read it on this device, in about a second. The text may contain mistakes." : {
+      "comment" : "Footer under the Read scanned pages switch (#683), when exactly one page is a scan. FR-REVIEW #683 — new, not yet read by the reviewer. ES-REVIEW #683 — new, not yet read by the reviewer.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una página es una imagen escaneada sin texto. El reconocimiento de texto puede leerla en este dispositivo en alrededor de un segundo. El texto puede contener errores."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una página es una imagen escaneada sin texto. El reconocimiento de texto puede leerla en este dispositivo en alrededor de un segundo. El texto puede contener errores."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une page est une image numérisée sans texte. La reconnaissance de texte peut la lire sur cet appareil, en environ une seconde. Le texte peut contenir des erreurs."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une page est une image numérisée sans texte. La reconnaissance de texte peut la lire sur cet appareil, en environ une seconde. Le texte peut contenir des erreurs."
+          }
+        }
+      }
+    },
     "Open" : {
       "comment" : "ES-REVIEW #724 — new, not yet read by the reviewer.",
       "localizations" : {
@@ -5659,6 +5746,35 @@
         }
       }
     },
+    "Read scanned pages" : {
+      "comment" : "Switch in the Export as Markdown sheet (#683), on by default: read the scanned pages with text recognition first. FR-REVIEW #683 — new, not yet read by the reviewer. ES-REVIEW #683 — new, not yet read by the reviewer.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer las páginas escaneadas"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer las páginas escaneadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire les pages numérisées"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire les pages numérisées"
+          }
+        }
+      }
+    },
     "Reading" : {
       "comment" : "#512: the settings sheet's section of reading preferences FR-REVIEW #512 — new with reading preferences, not yet read by the reviewer. ES-REVIEW #724 — new, not yet read by the reviewer.",
       "localizations" : {
@@ -5800,6 +5916,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mode lecture activé"
+          }
+        }
+      }
+    },
+    "Reading scanned pages…" : {
+      "comment" : "Busy strip (#683), while Export as Markdown reads the scanned pages, with a page count and Stop. FR-REVIEW #683 — new, not yet read by the reviewer. ES-REVIEW #683 — new, not yet read by the reviewer.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyendo las páginas escaneadas…"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyendo las páginas escaneadas…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture des pages numérisées…"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture des pages numérisées…"
           }
         }
       }

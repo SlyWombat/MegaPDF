@@ -312,6 +312,8 @@ established French for the cryptographic sense.
 | Read and export | Lire et exporter | button (#683) |
 | Export without reading | Exporter sans lire | button (#683) |
 | Reading scanned pages… | Lecture des pages numérisées… | (#683) |
+| Read scanned pages | Lire les pages numérisées | switch, phones' export sheet (#683) |
+| Export | Exporter | button, phones' export sheet (#683) |
 | Esc cancels | Échap pour annuler | |
 | Update | Mettre à jour | |
 | Restart now | Redémarrer maintenant | |

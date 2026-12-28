@@ -18,6 +18,13 @@ struct OcrWord: Equatable {
 struct OcrLine: Equatable {
     let text: String
     let words: [OcrWord]
+
+    /// The whole line's box, the union of its words; nil for a line with none. What the core's
+    /// Markdown writer groups paragraphs by when an export quotes a scan (#683).
+    var box: PdfRect? {
+        guard let first = words.first else { return nil }
+        return words.dropFirst().reduce(first.rect) { $0.union($1.rect) }
+    }
 }
 
 /// Everything the recogniser read on one page, in the order it read it.

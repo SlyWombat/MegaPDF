@@ -123,14 +123,9 @@ struct ContentView: View {
                     },
                     onExportMarkdown: {
                         guard !model.fileCommandsBlocked else { return }
-                        var base = displayName
-                        if base.lowercased().hasSuffix(".pdf") { base = String(base.dropLast(4)) }
                         Task {
                             if let file = await model.exportMarkdownFile(named: displayName) {
-                                exportKind = .markdown
-                                exportName = base + ".md"
-                                exportDoc = StagedExportDocument(file: file)
-                                exporting = true
+                                presentMarkdown(file, displayName: displayName)
                             }
                         }
                     },
@@ -144,6 +139,7 @@ struct ContentView: View {
                         exportDoc = StagedExportDocument(file: url)
                         exporting = true
                     },
+                    onMarkdownReady: { file in presentMarkdown(file, displayName: displayName) },
                     onClose: model.close
                 )
             }
@@ -219,6 +215,17 @@ struct ContentView: View {
         } message: {
             if let detail = model.statusDetail { Text(detail) }
         }
+    }
+
+    /// Hands a staged Markdown export to the one file exporter (#386, #589), named for the
+    /// document. Kind, file and name are set before `exporting`, in one hop on the main actor.
+    private func presentMarkdown(_ file: URL, displayName: String) {
+        var base = displayName
+        if base.lowercased().hasSuffix(".pdf") { base = String(base.dropLast(4)) }
+        exportKind = .markdown
+        exportName = base + ".md"
+        exportDoc = StagedExportDocument(file: file)
+        exporting = true
     }
 }
 

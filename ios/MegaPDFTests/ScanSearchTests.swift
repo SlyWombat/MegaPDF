@@ -277,4 +277,184 @@ final class ScanSearchTests: XCTestCase {
         let image = try await engine.render(doc, index: 0, pixelWidth: 918, pixelHeight: 1188)
         XCTAssertFalse(PdfEngine.isBlank(image))
     }
+
+    // MARK: - Export as Markdown reads the scanned pages (#683)
+
+    /// Pages that are each only a picture, the shape the core offers to read: an image XObject
+    /// drawn on the page and no text. (The filled rectangle of `scanPDF` is not one: the core
+    /// never offers a page with no picture on it, D4.)
+    private func pictureScanPDF(pages: Int) -> Data {
+        var pdf = "%PDF-1.4\n"
+        var offsets: [Int] = []
+        func add(_ body: String) {
+            offsets.append(pdf.utf8.count)
+            pdf += "\(offsets.count) 0 obj\n\(body)\nendobj\n"
+        }
+        let kids = (0..<pages).map { "\(3 + $0 * 3) 0 R" }.joined(separator: " ")
+        add("<< /Type /Catalog /Pages 2 0 R >>")
+        add("<< /Type /Pages /Kids [\(kids)] /Count \(pages) >>")
+        for index in 0..<pages {
+            add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] "
+                + "/Resources << /XObject << /Im0 \(5 + index * 3) 0 R >> >> /Contents \(4 + index * 3) 0 R >>")
+            let content = "q 200 0 0 200 50 100 cm /Im0 Do Q"
+            add("<< /Length \(content.utf8.count) >>\nstream\n\(content)\nendstream")
+            add("<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray "
+                + "/BitsPerComponent 8 /Filter /ASCIIHexDecode /Length 9 >>\nstream\n00FF00FF>\nendstream")
+        }
+        let xref = pdf.utf8.count
+        pdf += "xref\n0 \(offsets.count + 1)\n0000000000 65535 f \n"
+        for offset in offsets { pdf += String(format: "%010d 00000 n \n", offset) }
+        pdf += "trailer\n<< /Size \(offsets.count + 1) /Root 1 0 R >>\nstartxref\n\(xref)\n%%EOF\n"
+        return Data(pdf.utf8)
+    }
+
+    private func openPictureScan(pages: Int = 3) async throws -> (ViewerModel, URL) {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("scan-export-\(UUID().uuidString).pdf")
+        try pictureScanPDF(pages: pages).write(to: url)
+        let model = ViewerModel()
+        model.openPicked(url: url)
+        try await ModelOpening.waitForTheDocument(model)
+        return (model, url)
+    }
+
+    private func staged(_ url: URL?) throws -> String {
+        let url = try XCTUnwrap(url, "an export was staged for the exporter")
+        return String(decoding: try Data(contentsOf: url), as: UTF8.self)
+    }
+
+    private let readNote = "is a scanned image, read by text recognition: the text may contain mistakes]*"
+
+    func testExportOffersToReadTheScannedPagesAndQuotesWhatWasRead() async throws {
+        let (model, url) = try await openPictureScan()
+        defer { try? FileManager.default.removeItem(at: url); model.close() }
+        let reader = scripted(model)
+
+        let direct = await model.exportMarkdownFile(named: "scan.pdf")
+        XCTAssertNil(direct, "nothing goes to the exporter before the question is answered")
+        let offer = try XCTUnwrap(model.readScansOffer, "the export offers to read the scanned pages")
+        XCTAssertEqual(offer.pages, [0, 1, 2])
+        XCTAssertTrue(reader.reads.isEmpty, "asking reads nothing")
+
+        model.readScansOffer = nil
+        let text = try staged(await model.finishMarkdownExportPreparation(offer: offer, read: true))
+        XCTAssertEqual(reader.reads, [0, 1, 2])
+        for page in 1...3 {
+            XCTAssertTrue(text.contains("*[Page \(page) \(readNote)"), "page \(page)'s note:\n\(text)")
+            XCTAssertTrue(text.contains("> invoice \(page)"), "page \(page)'s text, quoted:\n\(text)")
+        }
+        XCTAssertNil(model.busy.strip, "the strip is gone once the export is staged")
+    }
+
+    func testExportReadsScansThroughTheCache() async throws {
+        let (model, url) = try await openPictureScan()
+        defer { try? FileManager.default.removeItem(at: url); model.close() }
+        let reader = scripted(model)
+        model.search(term: "invoice", debounce: false)
+        try await waitUntil("Find reads every page") { model.searchMatches.count == 3 && !model.isSearching }
+        XCTAssertEqual(reader.reads.sorted(), [0, 1, 2])
+
+        _ = await model.exportMarkdownFile(named: "scan.pdf")
+        let offer = try XCTUnwrap(model.readScansOffer)
+        model.readScansOffer = nil
+        let text = try staged(await model.finishMarkdownExportPreparation(offer: offer, read: true))
+        XCTAssertEqual(reader.reads.count, 3, "the export used what Find had read: nothing was read twice")
+        XCTAssertTrue(text.contains("> invoice 2"), text)
+    }
+
+    func testExportWithoutReadingIsTheExportAsItWas() async throws {
+        let (model, url) = try await openPictureScan()
+        defer { try? FileManager.default.removeItem(at: url); model.close() }
+        let reader = scripted(model)
+
+        _ = await model.exportMarkdownFile(named: "scan.pdf")
+        let offer = try XCTUnwrap(model.readScansOffer)
+        model.readScansOffer = nil
+        let prepared = await model.finishMarkdownExportPreparation(offer: offer, read: false)
+        let exported = try XCTUnwrap(prepared)
+
+        let engine = PdfEngine.shared
+        let doc = try await engine.open(try pictureScanPDF(pages: 3))
+        let today = try await engine.writeText(doc, format: .markdown)
+        await engine.close(doc)
+        XCTAssertEqual(try Data(contentsOf: exported), today, "declined, the bytes are today's export, byte for byte")
+        XCTAssertTrue(reader.reads.isEmpty, "and nothing was read")
+    }
+
+    func testStopWhileReadingExportsNothingAndKeepsWhatWasRead() async throws {
+        let (model, url) = try await openPictureScan()
+        defer { try? FileManager.default.removeItem(at: url); model.close() }
+        let reader = scripted(model)
+        model.recognisePage = { _, index in
+            // Stop pressed while the first page is being read.
+            if reader.reads.isEmpty { model.busy.requestStop() }
+            return reader.read(index)
+        }
+
+        _ = await model.exportMarkdownFile(named: "scan.pdf")
+        let offer = try XCTUnwrap(model.readScansOffer)
+        model.readScansOffer = nil
+        let stopped = await model.finishMarkdownExportPreparation(offer: offer, read: true)
+        XCTAssertNil(stopped, "a Stop exports nothing")
+        XCTAssertEqual(reader.reads, [0], "and reads no further")
+        XCTAssertNil(model.statusMessage, "a Stop says nothing, as an extract's does")
+        XCTAssertNil(model.busy.strip)
+
+        // Again, to the end: the page read before the Stop is not read twice.
+        _ = await model.exportMarkdownFile(named: "scan.pdf")
+        let again = try XCTUnwrap(model.readScansOffer)
+        model.readScansOffer = nil
+        let text = try staged(await model.finishMarkdownExportPreparation(offer: again, read: true))
+        XCTAssertEqual(reader.reads, [0, 1, 2])
+        XCTAssertTrue(text.contains("> invoice 1"), text)
+    }
+
+    func testCancellingTheOfferExportsNothing() async throws {
+        let (model, url) = try await openPictureScan(pages: 1)
+        defer { try? FileManager.default.removeItem(at: url); model.close() }
+        let reader = scripted(model)
+        _ = await model.exportMarkdownFile(named: "scan.pdf")
+        XCTAssertEqual(model.readScansOffer?.pages, [0])
+        model.cancelReadScans()
+        XCTAssertNil(model.readScansOffer)
+        XCTAssertTrue(reader.reads.isEmpty)
+        XCTAssertNil(model.statusMessage)
+    }
+
+    /// The whole path with the device's own recogniser, nothing scripted: a page that is a picture
+    /// of two lines of text is offered, read by Vision, and quoted in the export under the note,
+    /// each line its own paragraph because of the gap between them.
+    func testARealScanIsReadByVisionIntoTheExport() async throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("scan-vision-export-\(UUID().uuidString).pdf")
+        try scannedPage().write(to: url)
+        let model = ViewerModel()
+        model.openPicked(url: url)
+        try await ModelOpening.waitForTheDocument(model)
+        defer { try? FileManager.default.removeItem(at: url); model.close() }
+
+        _ = await model.exportMarkdownFile(named: "scan.pdf")
+        let offer = try XCTUnwrap(model.readScansOffer)
+        XCTAssertEqual(offer.pages, [0])
+        model.readScansOffer = nil
+        let text = try staged(await model.finishMarkdownExportPreparation(offer: offer, read: true))
+        XCTAssertTrue(text.contains("*[Page 1 \(readNote)"), text)
+        let quoted = text.split(separator: "\n").filter { $0.hasPrefix("> ") }
+        XCTAssertTrue(quoted.contains { $0.contains("4821") }, text)
+        XCTAssertTrue(quoted.contains { $0.contains("receipt") }, text)
+        XCTAssertTrue(text.contains("\n>\n"), "two paragraphs, a line holding only > between them:\n\(text)")
+    }
+
+    func testAPageWithNoPictureIsNeverOffered() async throws {
+        // `scanPDF`'s pages have a drawing and no text, but no picture: the core does not call
+        // them scanned, so the export goes straight to the exporter, as it always has.
+        let (model, url) = try await openModel()
+        defer { try? FileManager.default.removeItem(at: url); model.close() }
+        let reader = scripted(model)
+        let exported = await model.exportMarkdownFile(named: "scan.pdf")
+        XCTAssertNotNil(exported)
+        XCTAssertNil(model.readScansOffer)
+        XCTAssertTrue(reader.reads.isEmpty)
+        model.finishMarkdownExport(saved: false)
+    }
 }

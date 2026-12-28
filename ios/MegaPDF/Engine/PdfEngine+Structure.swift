@@ -147,25 +147,85 @@ extension PdfEngine {
         let pages = Int(megapdf_page_count(document.core))
         guard pages > 0 else { throw PdfError.textExportFailed }
 
-        var wopt = megapdf_write_options()
-        wopt.keep_lines = options.keepLines ? 1 : 0
-        wopt.page_break = options.pageBreak.rawValue
-        wopt.keep_furniture = options.keepFurniture ? 1 : 0
-        wopt.fields = options.fields.rawValue
-        wopt.heuristic_only = options.heuristicOnly ? 1 : 0
-
-        final class Sink { var data = Data() }
-        let sink = Sink()
-        let write: megapdf_write_fn = { context, bytes, count in
-            guard let context, let bytes, count > 0 else { return 1 }
-            Unmanaged<Sink>.fromOpaque(context).takeUnretainedValue().data.append(Data(bytes: bytes, count: count))
-            return 1
-        }
+        var wopt = options.core
+        let sink = TextSink()
         let status = withExtendedLifetime(sink) { () -> Int32 in
-            megapdf_write_text(document.core, 0, Int32(pages), format.rawValue, &wopt, write,
+            megapdf_write_text(document.core, 0, Int32(pages), format.rawValue, &wopt, TextSink.write,
                                Unmanaged.passUnretained(sink).toOpaque(), nil)
         }
         guard status >= 0 else { throw PdfError.textExportFailed }
         return sink.data
+    }
+
+    /// The Markdown `writeText` writes, with what the device's recogniser read of scanned pages
+    /// quoted under a note that it may contain mistakes (#683, `megapdf_write_text_recognised`).
+    ///
+    /// With `recognised` nil or empty the bytes are exactly `writeText(_:format: .markdown)`'s.
+    /// `unread` is the pages still written as "has no text layer": the ones that are only a
+    /// picture and that `recognised` holds nothing for, 0-based and in page order. The core
+    /// decides which pages those are, the same rule on every platform; the app only reads them.
+    func writeMarkdownWithScans(_ document: PdfDocument, recognised: [Int: OcrPage]?,
+                                options: PdfTextWriteOptions = PdfTextWriteOptions()) throws
+        -> (data: Data, unread: [Int]) {
+        guard !document.isDestroyed else { throw PdfError.textExportFailed }
+        let pages = Int(megapdf_page_count(document.core))
+        guard pages > 0 else { throw PdfError.textExportFailed }
+
+        var handle: OpaquePointer?
+        defer { if let handle { megapdf_recognised_free(handle) } }
+        if let recognised, !recognised.isEmpty {
+            guard let made = megapdf_recognised_new() else { throw PdfError.textExportFailed }
+            handle = made
+            for (page, read) in recognised.sorted(by: { $0.key < $1.key }) {
+                for line in read.lines {
+                    // Both already bottom-left crop space in points (`PdfEngine+Ocr.swift`), the
+                    // core's own convention, so the box goes over unchanged.
+                    guard let box = line.box else { continue }
+                    let units = Array(line.text.utf16)
+                    let added = units.withUnsafeBufferPointer {
+                        megapdf_recognised_add_line(made, Int32(page), $0.baseAddress, units.count,
+                                                    box.left, box.bottom, box.right, box.top)
+                    }
+                    guard added >= 0 else { throw PdfError.textExportFailed }
+                }
+            }
+        }
+
+        var wopt = options.core
+        let sink = TextSink()
+        var unread = [Int32](repeating: 0, count: pages)
+        var unreadCount = 0
+        let status = withExtendedLifetime(sink) { () -> Int32 in
+            unread.withUnsafeMutableBufferPointer { buffer in
+                megapdf_write_text_recognised(document.core, 0, Int32(pages), PdfTextFormat.markdown.rawValue,
+                                              &wopt, handle, buffer.baseAddress, pages, &unreadCount,
+                                              TextSink.write, Unmanaged.passUnretained(sink).toOpaque(), nil)
+            }
+        }
+        guard status >= 0 else { throw PdfError.textExportFailed }
+        return (sink.data, unread.prefix(min(unreadCount, pages)).map(Int.init))
+    }
+}
+
+/// Collects what the core's writer hands its callback.
+private final class TextSink {
+    var data = Data()
+    static let write: megapdf_write_fn = { context, bytes, count in
+        guard let context, let bytes, count > 0 else { return 1 }
+        Unmanaged<TextSink>.fromOpaque(context).takeUnretainedValue().data.append(Data(bytes: bytes, count: count))
+        return 1
+    }
+}
+
+private extension PdfTextWriteOptions {
+    /// The core's struct, field by field.
+    var core: megapdf_write_options {
+        var wopt = megapdf_write_options()
+        wopt.keep_lines = keepLines ? 1 : 0
+        wopt.page_break = pageBreak.rawValue
+        wopt.keep_furniture = keepFurniture ? 1 : 0
+        wopt.fields = fields.rawValue
+        wopt.heuristic_only = heuristicOnly ? 1 : 0
+        return wopt
     }
 }

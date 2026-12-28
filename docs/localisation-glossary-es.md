@@ -327,6 +327,8 @@ refers to the same row in the French file.
 | Read and export | Leer y exportar | #683, botón |
 | Export without reading | Exportar sin leer | #683, botón |
 | Reading scanned pages… | Leyendo las páginas escaneadas… | #683 |
+| Read scanned pages | Leer las páginas escaneadas | #683, interruptor en los teléfonos |
+| Export | Exportar | #683, botón en los teléfonos |
 | Esc cancels | Esc cancela |  |
 | Update | Actualizar |  |
 | Restart now | Reiniciar ahora |  |

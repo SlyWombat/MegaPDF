@@ -145,6 +145,16 @@ struct ShrinkReady: Identifiable {
     let after: Int64
 }
 
+/// Export as Markdown found pages that are only a scanned picture (#683): the sheet that offers
+/// to read them shows while one is set. `markdown` is the export as it stands without reading,
+/// what "Export" with the switch off hands the exporter unchanged.
+struct ReadScansOffer: Identifiable {
+    let id = UUID()
+    let pages: [Int]
+    let name: String
+    let markdown: Data
+}
+
 @MainActor
 final class ViewerModel: ObservableObject {
     @Published private(set) var state: ViewerState
@@ -161,6 +171,8 @@ final class ViewerModel: ObservableObject {
     @Published var shareURL: URL?
     /// Set when Shrink for email made a smaller copy; the result sheet shows while it is set (#593).
     @Published var shrinkReady: ShrinkReady?
+    /// Set when Export as Markdown found scanned pages it could read first (#683).
+    @Published var readScansOffer: ReadScansOffer?
     /// The shrunk copy's staged file, kept past the sheet for the Save to Files exporter (#593).
     private var shrunkStagedURL: URL?
     /// The folder holding the shrunk copy while the result sheet is up; nil when no copy is staged.
@@ -3008,24 +3020,28 @@ final class ViewerModel: ObservableObject {
     /// hit that lands on one of those is the same words and is dropped, not shown twice.
     private func scannedHits(_ doc: PdfDocument, page: Int, term: String,
                              besides: [SearchMatch]) async -> [SearchMatch] {
-        if ocrCache.hasText(page) { return [] }
-        let read: OcrPage
-        if let cached = ocrCache[page] {
-            read = cached
-        } else {
-            let generation = ocrGeneration
-            if await pageHasText(doc, page) {
-                if generation == ocrGeneration, document === doc { ocrCache.noteText(page) }
-                return []
-            }
-            guard let fresh = await recognisePage(doc, page),
-                  generation == ocrGeneration, document === doc else { return [] }
-            ocrCache[page] = fresh
-            read = fresh
-        }
+        guard let read = await recognisedPage(doc, page: page) else { return [] }
         return read.matches(of: term, besides: besides.flatMap(\.rects)).map {
             SearchMatch(pageIndex: page, rects: $0.rects, fromScan: true)
         }
+    }
+
+    /// What the recogniser read of a page, from the cache or read now and kept (#676). Nil for a
+    /// page with a text layer of its own, one that could not be read, and a read an edit overtook.
+    /// Find and the Markdown export (#683) both come through here, so whichever asks first, a
+    /// page is read once per open document.
+    private func recognisedPage(_ doc: PdfDocument, page: Int) async -> OcrPage? {
+        if ocrCache.hasText(page) { return nil }
+        if let cached = ocrCache[page] { return cached }
+        let generation = ocrGeneration
+        if await pageHasText(doc, page) {
+            if generation == ocrGeneration, document === doc { ocrCache.noteText(page) }
+            return nil
+        }
+        guard let fresh = await recognisePage(doc, page),
+              generation == ocrGeneration, document === doc else { return nil }
+        ocrCache[page] = fresh
+        return fresh
     }
 
     /// Stops a running scan and keeps what it found. Reached from the strip's Stop; closing the
@@ -3651,11 +3667,92 @@ final class ViewerModel: ObservableObject {
     /// else Markdown cannot model -- so it is never verified by reopening it as a document (an
     /// `.md` file isn't one), and `finishMarkdownExport` deliberately does not stand in for a
     /// save (see there).
+    ///
+    /// A document with pages that are only a scanned picture is not staged straight away (#683):
+    /// `readScansOffer` is set and this answers nil, and the sheet's answer goes to
+    /// `finishMarkdownExportPreparation`. Everything that can be stopped or can fail happens
+    /// before the exporter opens, so a Stop leaves no file anywhere.
     func exportMarkdownFile(named name: String) async -> URL? {
         guard let doc = document,
               let token = busy.begin(.exportingText, scope: .document, blocksFileCommands: true) else { return nil }
         defer { busy.end(token) }
         discardExportFile()
+        readScansOffer = nil
+        let written: (data: Data, unread: [Int])
+        do {
+            written = try await PdfEngine.shared.writeMarkdownWithScans(doc, recognised: nil)
+        } catch {
+            statusMessage = String(localized: "Couldn't prepare the export.")
+            return nil
+        }
+        guard document === doc else { return nil }
+        guard written.unread.isEmpty else {
+            readScansOffer = ReadScansOffer(pages: written.unread, name: name, markdown: written.data)
+            return nil
+        }
+        return stageMarkdown(written.data, named: name, for: doc)
+    }
+
+    /// The read-scans sheet's Export (#683). With `read` off, the export as it already stood.
+    /// With it on, the scanned pages are read under a counted, stoppable "Reading scanned
+    /// pages…", and the export is written again with what was read quoted under its note.
+    ///
+    /// Nil when nothing is to be exported: Stop, a failure, or the document closed under it.
+    /// Stop says nothing, as an extract's does, and the pages read before it stay with Find,
+    /// so trying again does not read them twice.
+    func finishMarkdownExportPreparation(offer: ReadScansOffer, read: Bool) async -> URL? {
+        guard let doc = document else { return nil }
+        guard read else {
+            guard let url = stageMarkdown(offer.markdown, named: offer.name, for: doc) else {
+                finishMarkdownExport(saved: false)
+                return nil
+            }
+            return url
+        }
+        guard let recognised = await readScannedPages(offer.pages, of: doc),
+              let token = busy.begin(.exportingText, scope: .document, blocksFileCommands: true) else {
+            finishMarkdownExport(saved: false)
+            return nil
+        }
+        defer { busy.end(token) }
+        do {
+            let written = try await PdfEngine.shared.writeMarkdownWithScans(doc, recognised: recognised)
+            if let url = stageMarkdown(written.data, named: offer.name, for: doc) { return url }
+        } catch {
+            statusMessage = String(localized: "Couldn't prepare the export.")
+        }
+        finishMarkdownExport(saved: false)
+        return nil
+    }
+
+    /// The sheet was cancelled or swiped away (#683): nothing is exported.
+    func cancelReadScans() {
+        readScansOffer = nil
+        finishMarkdownExport(saved: false)
+    }
+
+    /// Reads `pages` through Find's cache, one at a time, counting them. Nil when stopped, or
+    /// when the document went away; a page that could not be read is left out and keeps its note.
+    private func readScannedPages(_ pages: [Int], of doc: PdfDocument) async -> [Int: OcrPage]? {
+        let request = StopRequest()
+        guard let token = busy.begin(.readingScans, scope: .document, blocksFileCommands: true,
+                                     progressFormat: { done, total in String(localized: "Page \(done) of \(total)") },
+                                     onStop: { request.stopped = true }) else { return nil }
+        defer { busy.end(token) }
+        var read: [Int: OcrPage] = [:]
+        for (index, page) in pages.enumerated() {
+            // 1-based, the page being worked on: the same count Find shows.
+            busy.report(token, done: index + 1, total: pages.count)
+            if let ocr = await recognisedPage(doc, page: page) { read[page] = ocr }
+            if request.stopped || Task.isCancelled || document !== doc { return nil }
+        }
+        return read
+    }
+
+    /// Writes the export into its own staging folder for the exporter. Nil, with the reason in
+    /// the status line, when it could not be written; nil, silently, when `doc` is no longer open.
+    private func stageMarkdown(_ data: Data, named name: String, for doc: PdfDocument) -> URL? {
+        guard document === doc else { return nil }
         let staged: URL
         do {
             staged = try Self.namedStagingURL(for: name, extension: "md")
@@ -3664,19 +3761,14 @@ final class ViewerModel: ObservableObject {
             return nil
         }
         do {
-            let data = try await PdfEngine.shared.writeText(doc, format: .markdown)
             try data.write(to: staged, options: .atomic)
-            guard document === doc else {
-                try? FileManager.default.removeItem(at: staged.deletingLastPathComponent())
-                return nil
-            }
-            exportStagedURL = staged
-            return staged
         } catch {
             try? FileManager.default.removeItem(at: staged.deletingLastPathComponent())
             statusMessage = String(localized: "Couldn't prepare the export.")
             return nil
         }
+        exportStagedURL = staged
+        return staged
     }
 
     /// The Markdown exporter finished. Deliberately parallel to, but simpler than, `finishExport`:
@@ -3947,6 +4039,7 @@ final class ViewerModel: ObservableObject {
         dropTextSelection()
         pendingBodyEdit = nil
         pendingFormText = nil
+        readScansOffer = nil
         scannedHintShown = false
         signatureCopyNoticeShown = false
         pendingSignatureNote = nil
