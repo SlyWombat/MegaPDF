@@ -423,6 +423,23 @@ public partial class MainWindow
         NativeAnnouncer?.Invoke(text);
     }
 
+    private string _lastStatusAnnounced = "";
+    private long _lastStatusAnnouncedAt;
+
+    /// <summary>
+    /// The status line, spoken (#727). Its label is a live region too, which is silent on the Mac for
+    /// the reason <see cref="Announce"/> gives. The same words twice within half a second are said once.
+    /// </summary>
+    private void AnnounceStatus(string text)
+    {
+        var now = Environment.TickCount64;
+        if (text == _lastStatusAnnounced && now - _lastStatusAnnouncedAt < 500)
+            return;
+        _lastStatusAnnounced = text;
+        _lastStatusAnnouncedAt = now;
+        NativeAnnouncer?.Invoke(text);
+    }
+
     /// <summary>
     /// What <see cref="Announce"/> hands the platform's own announcement path on top of the live
     /// region: on the Mac, AppKit's announcement request (<c>MacApplication.PostAnnouncement</c>);

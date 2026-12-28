@@ -1995,6 +1995,18 @@ internal static class Program
             failures++;
         }
 
+        // --- The status line, spoken (#727) and whole (#816) ---
+        Console.WriteLine("the status line is spoken (#727):");
+        try
+        {
+            CheckStatusIsSpoken(dir, state, Check);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"::error::status line: {ex.GetType().Name}: {ex.Message}");
+            failures++;
+        }
+
         // --- Quitting with more than one window open (#145 D1, #348 plan §5.6) ---
         //
         // App.axaml.cs's ShutdownRequested asks every window in turn; a Cancel on a later
@@ -5429,7 +5441,7 @@ internal static class Program
                 check("  the floating pill is up", window.ReadingPill.IsVisible);
                 check($"  and the change is announced (\"{window.ReadingAnnouncementText}\")",
                       window.ReadingAnnouncementText == Strings.ReadingModeOn);
-                check("  and the platform's own announcement path is handed it too (VoiceOver, #778)",
+                check($"  and the platform's own announcement path is handed it too (VoiceOver, #778) ({string.Join(" | ", readingPosted)})",
                       readingPosted.Count == 1 && readingPosted[0] == Strings.ReadingModeOn);
 
                 // The invariant from the plan's §1: same page, same zoom, same offset.
@@ -5883,6 +5895,89 @@ internal static class Program
                   .OfType<Control>()
                   .Where(c => c.Focusable && c.IsEnabled && c.IsEffectivelyVisible)
                   .ToList();
+    }
+
+    /// <summary>
+    /// What a screen reader hears from the status line (#727): what was handed to the platform's own
+    /// announcement path, the only one VoiceOver listens to. A result is said once; a tab switch and
+    /// an item that takes the focus say nothing. Real speech is by hand, on a Mac.
+    /// </summary>
+    private static void CheckStatusIsSpoken(string dir, string state, Action<string, bool> check)
+    {
+        EnsureHeadlessPlatform();
+
+        var path = Path.Combine(state, $"status-{Guid.NewGuid():N}.pdf");
+        Directory.CreateDirectory(state);
+        File.Copy(Path.Combine(dir, "fixture.pdf"), path);
+        try
+        {
+            using var shell = new ShellViewModel(state);
+            var window = new Views.MainWindow { DataContext = shell, Width = 1280, Height = 800 };
+            window.SkipRecoveryOffer = true;
+            var spoken = new List<string>();
+            window.NativeAnnouncer = text => spoken.Add(text);
+            window.Show();
+            MenuProbe.Pump();
+
+            var first = shell.CreateDocument();
+            first.Open(path);
+            shell.AddTab(first);
+            var second = shell.CreateDocument();
+            second.Open(Path.Combine(dir, "fixture.pdf"));
+            shell.AddTab(second);
+            MenuProbe.Pump();
+
+            var label = window.StatusLabel;
+            check("the status line is a live region",
+                  global::Avalonia.Automation.AutomationProperties.GetLiveSetting(label)
+                  == global::Avalonia.Automation.AutomationLiveSetting.Polite);
+
+            second.Status = "a status of the second tab's own";
+            MenuProbe.Pump();
+            check($"a status is handed over once ({string.Join(" | ", spoken)})",
+                  spoken.Count(s => s == second.Status) == 1);
+            check("  and the tooltip is the whole of it (#816)",
+                  global::Avalonia.Controls.ToolTip.GetTip(label) as string == second.Status);
+
+            spoken.Clear();
+            shell.Active = first;
+            MenuProbe.Pump();
+            check($"switching tabs says nothing ({string.Join(" | ", spoken)})", spoken.Count == 0);
+            second.Status = "written while another tab is in front";
+            check("  nor does a tab that is not in front", spoken.Count == 0);
+
+            first.MoveFocus(forward: true);
+            MenuProbe.Pump();
+            check($"an item taking the focus is in the line ({label.Text})", first.PageFocus is not null && label.Text == first.Status);
+            check($"  and is not said over the item itself ({string.Join(" | ", spoken)})", spoken.Count == 0);
+
+            for (var i = 0; i < 40 && first.PageFocus?.Kind != PageHitKind.DrawnCheckbox; i++)
+                first.MoveFocus(forward: true);
+            first.ActivateFocus();
+            PumpUntil(() => first.IsDirty && first.IsIdle, TimeSpan.FromSeconds(10));
+            spoken.Clear();
+            // The save itself, not the command: a headless window has no file to give the command.
+            var saving = first.SaveToPathAsync(path);
+            PumpUntil(() => saving.IsCompleted && first.IsIdle, TimeSpan.FromSeconds(10));
+            check($"Save is said, once ({string.Join(" | ", spoken)})",
+                  !first.IsDirty && spoken.Count == 1 && spoken[0] == Strings.SavedFile(first.DocumentName!));
+
+            first.ToggleAddTextCommand.Execute(null);
+            first.ToggleAddTextCommand.Execute(null);
+            MenuProbe.Pump();
+            check($"putting a tool away is not a result ({string.Join(" | ", spoken)})",
+                  first.Status == Strings.Ready && !spoken.Contains(Strings.Ready));
+
+            _ = window.CloseTabAsync(first);
+            _ = window.CloseTabAsync(second);
+            PumpUntil(() => shell.Documents.Count == 0, TimeSpan.FromSeconds(5));
+            window.Close();
+            MenuProbe.Pump();
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     /// <summary>

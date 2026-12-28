@@ -585,8 +585,11 @@
                    VerticalAlignment="Center" Opacity="0.75" Margin="12,0,0,0" />
         <!-- Shell.Status (#412): the active tab's status, or "Open a PDF to get
              started." when there is no tab — the hint 2.0's empty window gave. -->
+        <!-- The live region is what Orca hears; the Mac needs AnnounceStatus as well (#727).
+             The tooltip is the whole sentence when the window is too narrow for it (#816). -->
         <TextBlock Name="StatusLabel" Text="{Binding Status}" VerticalAlignment="Center"
-                   TextTrimming="CharacterEllipsis" />
+                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}"
+                   AutomationProperties.LiveSetting="Polite" />
       </DockPanel>
     </Border>
 
