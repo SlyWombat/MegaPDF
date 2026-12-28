@@ -80,7 +80,9 @@ class FontKit:
     use have a real advance, not the 0 a narrower range would silently give them.
     """
 
-    def __init__(self, font_path):
+    def __init__(self, font_path, extra_text=""):
+        self.path = font_path
+        self.extra_text = extra_text
         self.program = self._subset(font_path)
         full = TTFont(io.BytesIO(self.program))
         self.upem = full["head"].unitsPerEm
@@ -98,7 +100,7 @@ class FontKit:
         options.name_IDs = []
         options.layout_features = []
         sub = subset.Subsetter(options)
-        sub.populate(text=KEEP_TEXT)
+        sub.populate(text=KEEP_TEXT + self.extra_text)
         font = TTFont(font_path)
         sub.subset(font)
         buf = io.BytesIO()
@@ -922,6 +924,25 @@ def gen_page_totals(regular, bold):
     return d.finish()
 
 
+def gen_hyphen_accented(regular, bold):
+    """#756, #728: words broken at a line end before a letter that is not plain a to z. Each pair of
+    lines is one paragraph. The last pair must keep its hyphen: a capital starts a new word."""
+    accents = "\u00ed\u00e9\u00c9\u00f1\u0153\u00e0\u00e7"
+    d = Doc(FontKit(regular.path, accents), FontKit(bold.path, accents))
+    body = b""
+    for i, (first, second) in enumerate((
+        ("The bill is for a very peque-", "\u00f1a amount of the total."),
+        ("It was sent by the same compa-", "\u00f1\u00eda as the one before."),
+        ("The rule was already pr\u00e9-", "\u00e9tabli by the older text."),
+        ("Everyone sang along with the ch-", "\u0153ur at the end of it."),
+        ("They came over from Saint-", "\u00c9tienne in the spring."),
+    )):
+        body += text_ops(b"F1", 12, 72, 720 - i * 60, first)
+        body += text_ops(b"F1", 12, 72, 705 - i * 60, second)
+    d.add_page(body)
+    return d.finish()
+
+
 def main():
     outdir = sys.argv[1] if len(sys.argv) > 1 else "tests/MegaPDF.Core.Tests/Fixtures/structure"
     os.makedirs(outdir, exist_ok=True)
@@ -952,6 +973,7 @@ def main():
         ("page-number-in-body.pdf", gen_page_number_in_body),
         ("page-number-tagged.pdf", gen_page_number_tagged),
         ("page-totals.pdf", gen_page_totals),
+        ("hyphen-accented.pdf", gen_hyphen_accented),
     )
     for name, gen in generators:
         data = gen(regular, bold)

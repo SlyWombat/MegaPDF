@@ -465,6 +465,10 @@ follow in the issues #142 tracks, with no change to this section.
 10. **A sentence that runs over the page end is one paragraph** (#837), when the next page starts
     with a lower-case letter. Nothing is joined across something printed between the pages: a page
     marker, or the form feed that plain text has by default.
+11. **A word split at a line end is one word** (#756, #728) when its second half starts with a
+    lower-case Latin letter, accented ones included: `peque-/ña` is `pequeña`. Before a capital the
+    hyphen stays, because `Saint-/Étienne` has one. The test is a fixed table up to U+017F, not the
+    machine's locale, so every platform gives the same text.
 
 #### Planned for 2.6 (decided 2026-12-27, **not built yet**)
 
@@ -472,8 +476,6 @@ What the export will promise once these issues close. Move each line into the be
 delete it here, in the PR that ships it. Design and measurements are on the issues; the order is in
 [`docs/release-plans/2.6-implementation-guide.md`](docs/release-plans/2.6-implementation-guide.md).
 
-- **A word split at a line end is joined when its second half starts with any lower-case Latin
-  letter**, not only `a`–`z` (#756, #728).
 - **A column of three or more lone `)` is furniture**, and a bold line under an underscore rule is a
   name, not a heading (#843).
 - **`Black` and `Heavy` faces count as bold**, whatever weight the file declares (#878).

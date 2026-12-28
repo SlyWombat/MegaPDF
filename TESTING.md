@@ -3275,6 +3275,17 @@ Federal Register pages whose margin text was already inside the paragraph, and s
 in 3 private documents and 1 public one: nearly all were page numbers read as headings. On one scanned
 page a table now gives 9 more headings.
 
+**#756, words split before an accented letter** (2026-12-27, kdocker3, #837 against the change). 0 crashes,
+hangs and bad exits. Headings, lists, paragraphs and reading order are the same in every document. F1 is
+the same to six decimals but for vendor, 0.998082 → 0.998073: one document, where the measure joins a word and the export,
+unchanged there, does not.
+
+The plain text of 6,083 documents was compared. It changed in 5. Six Spanish words in one UN document are
+whole again (`España`, `desempeñar`). Four French ones lost a hyphen, and at least two of them should have
+kept it (`peut-être`, `bien-être`; the others are `multi-éléments` and `Ré-étalonnez`). The fifth
+document is a public scan with one garbled word. A line that ends at
+a word's own hyphen looks the same as a split word, and `a`–`z` has always had that cost.
+
 ## Reporting
 
 For each issue: what you clicked, what you expected, what happened, and the PDF
