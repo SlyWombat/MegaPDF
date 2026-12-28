@@ -286,7 +286,25 @@
          refuses a top entry older than 30 days or in the future, so re-date it to the
          tag day if the tag comes later. The description is
          docs/release-notes/2.6/linux.md's, added with the release copy (#932). -->
-    <release version="2.6.0" date="2026-12-28"/>
+    <release version="2.6.0" date="2026-12-28">
+      <description>
+        <p>Redaction now also removes the hidden copy some forms carry, and finds the redacted words in more bookmarks and attached files.</p>
+        <p>Exporting to Markdown gives cleaner headings, lists and bold text.</p>
+        <p>megapdf-cli extract --format layout keeps the rows of a table together.</p>
+        <p xml:lang="fr-CA">Le caviardage retire maintenant aussi la copie cachée que contiennent certains formulaires, et trouve les mots caviardés dans davantage de signets et de fichiers joints.</p>
+        <p xml:lang="fr-CA">L'exportation en Markdown donne des titres, des listes et du texte en gras plus nets.</p>
+        <p xml:lang="fr-CA">megapdf-cli extract --format layout garde chaque ligne d'un tableau en un seul morceau.</p>
+        <p xml:lang="fr">Le caviardage retire maintenant aussi la copie cachée que contiennent certains formulaires, et trouve les mots caviardés dans davantage de signets et de fichiers joints.</p>
+        <p xml:lang="fr">L'exportation en Markdown donne des titres, des listes et du texte en gras plus nets.</p>
+        <p xml:lang="fr">megapdf-cli extract --format layout garde chaque ligne d'un tableau en un seul morceau.</p>
+        <p xml:lang="es">La censura ahora también quita la copia oculta que llevan algunos formularios y encuentra las palabras censuradas en más marcadores y archivos adjuntos.</p>
+        <p xml:lang="es">La exportación a Markdown produce títulos, listas y texto en negrita más limpios.</p>
+        <p xml:lang="es">megapdf-cli extract --format layout mantiene cada fila de una tabla en una sola línea.</p>
+        <p xml:lang="es-ES">La censura ahora también quita la copia oculta que llevan algunos formularios y encuentra las palabras censuradas en más marcadores y archivos adjuntos.</p>
+        <p xml:lang="es-ES">La exportación a Markdown produce títulos, listas y texto en negrita más limpios.</p>
+        <p xml:lang="es-ES">megapdf-cli extract --format layout mantiene cada fila de una tabla en una sola línea.</p>
+      </description>
+    </release>
     <!-- 2.5.1's date is the day the entry was written; make-release-tarball.sh
          refuses a top entry older than 30 days or in the future, so re-date it to the
          tag day if the tag comes later. The description is
