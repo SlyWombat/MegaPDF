@@ -51,7 +51,7 @@
 #include "fpdf_signature.h"   // MEGAPDF_DOC_SIGNED / MEGAPDF_DOC_SIGNED_CERTIFICATION (#476, #481)
 #include "fpdf_text.h"
 #include "fpdf_doc.h"   // FPDF_RemoveMetadata (patch 0027)
-#include "fpdf_transformpage.h"  // FPDFPage_GetCropBox; FPDF_CreateClipPathFromRects (patch 0026)
+#include "fpdf_transformpage.h"  // FPDFPage_GetMediaBox; FPDF_CreateClipPathFromRects (patch 0026)
 #include "fpdfview.h"
 
 // How many patches (tools/pdfium/patches) the PDFium this file is compiled against carries,
@@ -322,19 +322,23 @@ void InitFormFillInfo(FPDF_FORMFILLINFO* ffi) {
     ffi->FFI_DoGoToAction = FfiDoGoToAction;
 }
 
-// pdfium reports content in user space (MediaBox origin) but renders the CropBox.
-// Every coordinate that leaves the core has this subtracted (#28/#30), and the page's own
-// size comes back with it for the rotation term (#439).
+// PDFium reports content in user space but renders the page's bounding box: the CropBox, its
+// own or inherited, cut to the MediaBox, or the MediaBox when there is none. That box's corner
+// is subtracted from every coordinate that leaves the core (#28/#30), and the page's own size
+// comes back with it for the rotation term (#439).
+//
+// Not FPDFPage_GetCropBox: it answers only for a CropBox written on the page itself, so a page
+// with a MediaBox at 0,100 and no CropBox had everything on it 100 points out (#894).
 void ReadPageSpace(FPDF_PAGE page, double* x, double* y, double* w, double* h) {
     *x = 0.0;
     *y = 0.0;
     *w = 0.0;
     *h = 0.0;
     if (page == nullptr) return;
-    float l = 0, b = 0, r = 0, t = 0;
-    if (FPDFPage_GetCropBox(page, &l, &b, &r, &t) && r > l && t > b) {
-        *x = static_cast<double>(l);
-        *y = static_cast<double>(b);
+    FS_RECTF box{};
+    if (FPDF_GetPageBoundingBox(page, &box)) {
+        *x = static_cast<double>(box.left);
+        *y = static_cast<double>(box.bottom);
     }
     // The box PDFium renders, in the page's *unrotated* orientation: the width and height
     // calls answer the rotated size (that is contract 10's promise), so an odd quarter turn
@@ -4942,8 +4946,17 @@ struct Refusal {
 // The words a redaction took off a page, as whole runs of characters between the gaps it
 // made. The outline, the page labels and a tagged document's structure tree all repeat a
 // page's text outside its content stream, and only a string can find them there (#173).
+// Without the spaces at either end: an area drawn a little wide takes the space beside the
+// word as well, and " Smith" is not in a bookmark that says "Smith account" (#893).
 std::vector<U16> RemovedWords(const std::vector<RObject>& plan, const ObjectChars& chars, FPDF_PAGE page) {
     std::vector<U16> words;
+    auto keep = [&words](U16& run) {
+        size_t begin = 0, end = run.size();
+        while (begin < end && IsInvisibleCharacter(run[begin])) begin++;
+        while (end > begin && IsInvisibleCharacter(run[end - 1])) end--;
+        if (end - begin >= 4) words.emplace_back(run.begin() + begin, run.begin() + end);
+        run.clear();
+    };
     for (const RObject& o : *(&plan)) {
         if (o.hidden_copy) continue;   // the same characters as its run, already taken
         FPDF_PAGEOBJECT obj = FPDFPage_GetObject(page, o.index);
@@ -4959,13 +4972,12 @@ std::vector<U16> RemovedWords(const std::vector<RObject>& plan, const ObjectChar
                                o.survivors[kept].oy == c.oy && o.survivors[kept].unicode == c.unicode;
             if (stays) {
                 kept++;
-                if (current.size() >= 4) words.push_back(current);
-                current.clear();
+                keep(current);
             } else if (c.unicode > 0 && c.unicode <= 0xFFFF) {
                 current.push_back(static_cast<unsigned short>(c.unicode));
             }
         }
-        if (current.size() >= 4) words.push_back(current);
+        keep(current);
     }
     return words;
 }

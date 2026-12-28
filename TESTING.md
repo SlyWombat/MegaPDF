@@ -3221,6 +3221,9 @@ were refused for want of a glyph now work (#824; 15 private, 17 public, 1 un), t
   points at the page's old content (#902). **The 2 "changed outside"** are #894.
 - **Structure** (the public corpus was not run): F1 and τ identical, median ms per page 7.45 → 7.01
   private, 7.93 → 6.69 un. **Edits:** the new PDFium changed none; the differences from the baseline are #824's.
+- **With #893 and #894 added** (2026-12-28, redaction only, all 6,083 documents): "changed outside" is 0 in
+  every corpus. Redacted, refused, leaked and hung are as in the table, and so are the reasons for refusal
+  given there. The 2 leaks are the same two files (#902). The app itself was not tried on the two documents.
 
 **#842, bold and italic edges in Markdown** (2026-12-27, kdocker3, `cmark` 0.30, whole documents). Asterisks a
 reader sees in running text that are not the document's own:

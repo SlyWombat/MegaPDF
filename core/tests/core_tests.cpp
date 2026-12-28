@@ -2888,6 +2888,11 @@ void test_redaction_fixtures(const char* dir) {
         // hunted for in the outline matched nothing, and a hyphen that stays had no glyph.
         {"hyphen-removed", {{0, 127, 692, 400, 718}}, 0, "a line-end hyphen inside the area, its word in a bookmark"},
         {"hyphen-kept", {}, 0, "a line-end hyphen that stays, in the run the area cuts"},
+        // #894: the area is where a person sees the word, 600 points up the page shown, though
+        // the word is 700 up in the file. The origin of the page is the box PDFium draws.
+        {"page-box-media", {{0, 125, 594, 268, 616}}, 0, "a MediaBox at 0,100 and no CropBox"},
+        {"page-box-inherited", {{0, 125, 594, 268, 616}}, 0, "a CropBox inherited from the page tree"},
+        {"page-box-oversize-crop", {{0, 125, 594, 268, 616}}, 0, "a CropBox larger than the MediaBox"},
         {"image-flate", {}, 0, "Flate pixels"},
         {"image-jpeg", {}, 0, "a baseline JPEG, re-encoded as Flate"},
         {"image-ccitt", {}, 0, "a CCITT Group 4 scan"},
@@ -2907,6 +2912,8 @@ void test_redaction_fixtures(const char* dir) {
         {"outline-next-loop", {}, 0, "two outline entries, each the other's /Next"},
         {"outline-next-loop-canary", {}, 0, "the same, with the canary in a title"},
         {"outline-child-loop", {}, 0, "an outline entry whose /First is its own parent"},
+        // #893: the area takes the spaces either side of the word; the bookmark has none.
+        {"bookmark", {{0, 122, 692, 271, 718}}, 0, "a bookmark carrying the canary, under an area drawn a little wide"},
         // /Info and the XMP packet (patch 0027).
         {"metadata", {}, 0, "the canary in the document information and in XMP"},
         // The field's value leaves the AcroForm tree with its widget (patch 0028).
@@ -2914,6 +2921,7 @@ void test_redaction_fixtures(const char* dir) {
 #endif
         // An embedded file whose bytes carry the word (#822 checked that its data goes too).
         {"attachment", {}, 0, "an attached file that carries the canary"},
+        {"attachment", {{0, 122, 692, 271, 718}}, 0, "the same, under an area drawn a little wide (#893)"},
         // Left behind in the source by whatever wrote it. PDFium saves only what is referred to.
         {"orphan", {}, 0, "a compressed stream nothing refers to"},
 #if MEGAPDF_PDFIUM_PATCHES >= 35
