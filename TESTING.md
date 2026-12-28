@@ -92,6 +92,12 @@ Linux there is no text recognition: nothing is asked, and the status line says t
 Windows with no text-recognition language does the same, in a notice at the bottom of the page. After
 Cancel or Stop on Windows with a new name, check that no empty `.md` file is left.
 
+On Android, **Export as Markdown** on a document with scanned pages opens a sheet before the file
+picker (#683): the switch **Read scanned pages** is on, and the text says how many pages there are.
+**Export** reads them, counting pages, with Stop, and then the picker opens. Swiping the sheet away, or
+Stop, ends there with no picker and no file. Turn the phone while the sheet is up: it stays, with the
+switch as it was. Turn it while the picker is up: only one picker opens.
+
 **Text** — click any text and type. Enter or clicking elsewhere applies; Esc cancels.
 Clearing all the text deletes it. Ctrl+Z / Ctrl+Y undo and redo everything.
 If you see a note about fonts, that's expected on some documents — check the result

@@ -87,6 +87,34 @@ class WriteTextGoldenTest {
         }
     }
 
+    /** #683: what was read of a scan is quoted under a note; with nothing read the bytes do not change. */
+    @Test
+    fun recognisedScanIsQuotedUnderTheNote() = runBlocking {
+        val doc = engine.open(asset("scan.pdf"))
+        try {
+            val plain = ByteArrayOutputStream()
+            doc.writeMarkdown(plain)
+            val unread = ByteArrayOutputStream()
+            assertEquals("page 0 is only a picture", listOf(0), doc.writeMarkdownWithScans(unread))
+            assertEquals(plain.toByteArray().toString(Charsets.UTF_8), unread.toByteArray().toString(Charsets.UTF_8))
+
+            // The core's own test's three lines: two adjacent, then one after a gap.
+            val read = ByteArrayOutputStream()
+            val left = doc.writeMarkdownWithScans(
+                read,
+                listOf(
+                    RecognisedLine(0, "First line", PdfRect(72.0, 700.0, 300.0, 712.0)),
+                    RecognisedLine(0, "second line", PdfRect(72.0, 686.0, 300.0, 698.0)),
+                    RecognisedLine(0, "Third line", PdfRect(72.0, 600.0, 300.0, 612.0)),
+                ),
+            )
+            assertTrue("nothing is left to read", left.isEmpty())
+            assertEquals(goldenText("scan-recognised.md"), read.toByteArray().toString(Charsets.UTF_8))
+        } finally {
+            doc.close()
+        }
+    }
+
     @Test
     fun structureLoadAndFreeRoundTripWithoutCrashing() = runBlocking {
         // #386's other half of the binding: not used by writeText/writeMarkdown (which load and

@@ -285,6 +285,32 @@ class PdfDocument internal constructor(
     suspend fun writeMarkdown(out: OutputStream): Int =
         writeText(out, PdfiumNative.WRITE_FORMAT_MARKDOWN, PdfWriteTextOptions.saveAsDefaults())
 
+    /**
+     * [writeMarkdown] with what the device's recogniser read from the scanned pages (#683), quoted
+     * under a note that says so. With nothing in [recognised] the bytes are exactly
+     * [writeMarkdown]'s. Returns the pages, 0-based, that are still written as only a picture.
+     * @throws PdfWriteTextException the core refused
+     */
+    suspend fun writeMarkdownWithScans(
+        out: OutputStream, recognised: List<RecognisedLine> = emptyList(),
+    ): List<Int> = withContext(engine.dispatcher) {
+        check(!closed) { "document is closed" }
+        val result = PdfiumNative.nativeWriteTextRecognised(
+            handle, 0, PdfiumNative.nativePageCount(handle), PdfiumNative.WRITE_FORMAT_MARKDOWN,
+            PdfWriteTextOptions.saveAsDefaults().packed(),
+            IntArray(recognised.size) { recognised[it].page },
+            Array(recognised.size) { recognised[it].text },
+            DoubleArray(recognised.size * 4) {
+                val box = recognised[it / 4].box
+                when (it % 4) { 0 -> box.left; 1 -> box.bottom; 2 -> box.right; else -> box.top }
+            },
+            out,
+        ) ?: throw IllegalStateException("the core answered nothing")
+        if (result[0] < 0) throw PdfWriteTextException(result[0])
+        out.flush()
+        result.drop(1)
+    }
+
     // --- Redaction (#173, contract 8) ---
 
     /**
@@ -1246,6 +1272,9 @@ class PdfLoadException(val errorCode: Int) :
 }
 
 class PdfSaveException : Exception("Failed to serialize document")
+
+/** One line the device's recogniser read from page [page] (0-based), and where it is, in PDF points (#683). */
+data class RecognisedLine(val page: Int, val text: String, val box: PdfRect)
 
 /**
  * megapdf_write_options (#386), zero-valued the same way the CLI's own struct is: filled fields,

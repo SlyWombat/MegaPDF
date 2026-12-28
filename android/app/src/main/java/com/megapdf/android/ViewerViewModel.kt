@@ -30,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -3592,9 +3593,13 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
      *
      * No verify-by-reopening either (unlike [writeVerified]): there is nothing to reopen a
      * Markdown file as.
+     *
+     * The text was built by [prepareMarkdownExport] before the picker opened: opening the
+     * destination empties it, so nothing that can be stopped or fail may come after (#683).
      */
     fun exportMarkdown(uri: Uri) {
-        val doc = document ?: return
+        val markdown = markdownExport ?: return
+        markdownExport = null
         if (isSaving || busy.locksDocument) return
         isSaving = true
         val token = busy.beginDocument(BusyLabel.EXPORTING, locks = true)
@@ -3606,7 +3611,7 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
                         ?: throw IllegalStateException("provider returned no descriptor")
                     pfd.use {
                         java.io.FileOutputStream(it.fileDescriptor).use { out ->
-                            doc.writeMarkdown(out)
+                            out.write(markdown)
                             out.fd.sync()
                         }
                     }
@@ -3623,6 +3628,99 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
                 token.end()
             }
         }
+    }
+
+    /** The export's text, built and waiting for the picker's answer (#683). */
+    private var markdownExport: ByteArray? = null
+
+    /** True when [markdownExport] is ready and the picker should open; [consumeMarkdownPicker] clears it. */
+    var markdownPickerWanted: Boolean by mutableStateOf(false)
+        private set
+
+    /** The scanned pages an export has found and could read first: the sheet shows while it is set (#683). */
+    var readScansOffer: List<Int>? by mutableStateOf(null)
+        private set
+
+    /**
+     * "Export as Markdown", before the picker: builds the text, and when some pages are only a
+     * scanned picture offers to read them ([readScansOffer]) before anything is written (#683).
+     */
+    fun prepareMarkdownExport() {
+        val doc = document ?: return
+        if (isSaving || busy.locksDocument) return
+        dropMarkdownExport()
+        val token = busy.beginDocument(BusyLabel.EXPORTING, locks = true)
+        viewModelScope.launch {
+            try {
+                val out = java.io.ByteArrayOutputStream()
+                val unread = doc.writeMarkdownWithScans(out)
+                markdownExport = out.toByteArray()
+                if (unread.isEmpty()) markdownPickerWanted = true else readScansOffer = unread
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                statusMessage = str(R.string.markdown_export_failed)
+            } finally {
+                token.end()
+            }
+        }
+    }
+
+    /**
+     * The sheet's answer (#683): true reads the scanned pages and builds the text again, false
+     * exports what was built already, null (dismissed) exports nothing. Stop also exports nothing;
+     * the pages read so far stay with Find, so trying again does not read them twice.
+     */
+    fun answerReadScans(read: Boolean?) {
+        val pages = readScansOffer ?: return
+        readScansOffer = null
+        val doc = document
+        if (read == null || doc == null) return dropMarkdownExport()
+        if (!read) {
+            markdownPickerWanted = true
+            return
+        }
+        markdownExport = null
+        if (isSaving || busy.locksDocument) return
+        var stoppedByUser = false
+        var job: Job? = null
+        val token = busy.beginDocument(
+            BusyLabel.READING_SCANS, locks = true, cancel = { stoppedByUser = true; job?.cancel() },
+        )
+        job = viewModelScope.launch {
+            try {
+                val lines = ArrayList<com.megapdf.engine.RecognisedLine>()
+                pages.forEachIndexed { i, page ->
+                    ensureActive()
+                    scanSearcher.page(page)?.let { lines += it.forExport(page) }
+                    token.report(i + 1, pages.size)
+                }
+                ensureActive()
+                val out = java.io.ByteArrayOutputStream()
+                doc.writeMarkdownWithScans(out, lines)
+                markdownExport = out.toByteArray()
+                markdownPickerWanted = true
+            } catch (e: CancellationException) {
+                if (stoppedByUser) statusMessage = str(R.string.work_stopped)
+                throw e
+            } catch (_: Exception) {
+                statusMessage = str(R.string.markdown_export_failed)
+            } finally {
+                token.end()
+            }
+        }
+    }
+
+    /** The picker is opening: a rotation behind it must not open a second one. */
+    fun consumeMarkdownPicker() {
+        markdownPickerWanted = false
+    }
+
+    /** The picker was backed out of, the sheet dismissed, or the document closed: nothing is exported. */
+    fun dropMarkdownExport() {
+        markdownExport = null
+        markdownPickerWanted = false
+        readScansOffer = null
     }
 
     /** Share with no unsaved changes, or Discard from the unsaved-changes prompt (#378): the
@@ -3962,6 +4060,7 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
         dropTextSelection()
         closeSearch()
         scanSearcher.clear()
+        dropMarkdownExport()
         // Reading mode belongs to the document being looked at, not to the app (#507): the
         // next one starts from the *Open documents in reading mode* setting, whatever this
         // one was being read in.

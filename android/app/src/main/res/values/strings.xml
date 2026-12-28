@@ -87,6 +87,12 @@
     <!-- Export as Markdown (#386, #409): its own menu row beside Save a copy — a one-way text
          export, not an alternate save format, so the word is Export, never Save. -->
     <string name="export_markdown">Export as Markdown</string>
+    <!-- Export as Markdown on a document with scanned pages (#683). -->
+    <string name="busy_reading_scans">Reading scanned pages…</string>
+    <string name="export_read_scans">Read scanned pages</string>
+    <string name="export_read_scans_body_one">One page is a scanned image with no text. Text recognition can read it on this device, in about a second. The text may contain mistakes.</string>
+    <string name="export_read_scans_body_many">%1$d pages are scanned images with no text. Text recognition can read them on this device, about a second a page. The text may contain mistakes.</string>
+    <string name="export_action">Export</string>
     <string name="exported_markdown">Exported as Markdown</string>
     <string name="markdown_export_failed">Couldn\'t export as Markdown.</string>
 

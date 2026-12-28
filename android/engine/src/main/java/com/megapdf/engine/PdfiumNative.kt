@@ -193,6 +193,17 @@ internal object PdfiumNative {
         handle: Long, firstPage: Int, pageCount: Int, format: Int, options: IntArray?, out: OutputStream,
     ): Int
 
+    /**
+     * megapdf_write_text_recognised() (#683): [nativeWriteText] with what the device read from the
+     * scanned pages. [linePages], [lineTexts] and [lineBoxes] (left, bottom, right, top; four a
+     * line) are parallel, all null when nothing was read. [status, page...]: the pages that are
+     * still only a picture.
+     */
+    external fun nativeWriteTextRecognised(
+        handle: Long, firstPage: Int, pageCount: Int, format: Int, options: IntArray?,
+        linePages: IntArray?, lineTexts: Array<String>?, lineBoxes: DoubleArray?, out: OutputStream,
+    ): IntArray?
+
     // Contract 10: page tools (#174). Rotate, delete, restore, move, insert a blank page,
     // combine pages in from another file, extract pages to a new one. Page indices are 0-based
     // like [nativeOpenPage]'s, and every call answers the core's own status — [STATUS_FIELDS],

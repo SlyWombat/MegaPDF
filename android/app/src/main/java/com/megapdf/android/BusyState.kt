@@ -24,6 +24,8 @@ enum class BusyLabel(val stringId: Int, val progressId: Int = R.string.busy_prog
     /** Exporting the document's text as Markdown (#386) — its own label, not [SAVING]: a
      * Markdown export is not a save of the document (see [ViewerViewModel.exportMarkdown]). */
     EXPORTING(R.string.busy_exporting),
+    /** Reading scanned pages for that export (#683), counting pages, with Stop. */
+    READING_SCANS(R.string.busy_reading_scans),
     // The page tools (#174), named for what each one does rather than the generic APPLYING
     // (#145): the Mac and Windows passes found that reporting a structure operation nowhere
     // at all — a page spinner pinned to a page the operation itself removes — was the real

@@ -1440,6 +1440,80 @@ Java_com_megapdf_engine_PdfiumNative_nativeWriteText(JNIEnv* env, jobject, jlong
     return static_cast<jint>(status);
 }
 
+// megapdf_write_text_recognised() (#683): the call above with what the device's recogniser read from
+// the scanned pages. The three line arrays are parallel, four doubles a line in `lineBoxes` (left,
+// bottom, right, top); null or empty means nothing was read. Returns [status, page...]: the pages
+// that are still only a picture. Null with an exception pending when the stream threw.
+JNIEXPORT jintArray JNICALL
+Java_com_megapdf_engine_PdfiumNative_nativeWriteTextRecognised(JNIEnv* env, jobject, jlong handle, jint firstPage,
+                                                               jint pageCount, jint format, jintArray options,
+                                                               jintArray linePages, jobjectArray lineTexts,
+                                                               jdoubleArray lineBoxes, jobject outputStream) {
+    auto* d = reinterpret_cast<Document*>(handle);
+    jclass streamClass = env->GetObjectClass(outputStream);
+    jmethodID write = env->GetMethodID(streamClass, "write", "([BII)V");
+    if (write == nullptr) return nullptr;
+
+    jint packed[5] = {0, 0, 0, 0, 0};
+    if (options != nullptr) env->GetIntArrayRegion(options, 0, 5, packed);
+    megapdf_write_options wopt{};
+    wopt.keep_lines = packed[0];
+    wopt.page_break = packed[1];
+    wopt.keep_furniture = packed[2];
+    wopt.fields = packed[3];
+    wopt.heuristic_only = packed[4];
+
+    int status = MEGAPDF_OK;
+    megapdf_recognised* recognised = nullptr;
+    const jsize lines = linePages == nullptr ? 0 : env->GetArrayLength(linePages);
+    if (lines > 0) {
+        if (lineTexts == nullptr || lineBoxes == nullptr || env->GetArrayLength(lineTexts) != lines ||
+            env->GetArrayLength(lineBoxes) != lines * 4) {
+            status = MEGAPDF_ERR_ARGUMENT;
+        } else if ((recognised = megapdf_recognised_new()) == nullptr) {
+            status = MEGAPDF_ERR_MEMORY;
+        }
+        for (jsize i = 0; i < lines && status >= 0; ++i) {
+            jint page = 0;
+            jdouble box[4] = {0, 0, 0, 0};
+            env->GetIntArrayRegion(linePages, i, 1, &page);
+            env->GetDoubleArrayRegion(lineBoxes, i * 4, 4, box);
+            auto text = static_cast<jstring>(env->GetObjectArrayElement(lineTexts, i));
+            if (text == nullptr) continue;
+            const jchar* chars = env->GetStringChars(text, nullptr);
+            if (chars == nullptr) {
+                status = MEGAPDF_ERR_MEMORY;
+            } else {
+                status = megapdf_recognised_add_line(recognised, page, reinterpret_cast<const unsigned short*>(chars),
+                                                     static_cast<size_t>(env->GetStringLength(text)), box[0], box[1],
+                                                     box[2], box[3]);
+                env->ReleaseStringChars(text, chars);
+            }
+            env->DeleteLocalRef(text);
+        }
+    }
+
+    std::vector<int> unread(pageCount > 0 ? static_cast<size_t>(pageCount) : 0);
+    size_t unread_count = 0;
+    if (status >= 0) {
+        StreamWriter writer{env, outputStream, write, false};
+        status = megapdf_write_text_recognised(d->core, static_cast<int>(firstPage), static_cast<int>(pageCount), format,
+                                               options == nullptr ? nullptr : &wopt, recognised, unread.data(),
+                                               unread.size(), &unread_count, WriteToStream, &writer, nullptr);
+        if (status >= 0 && writer.failed) status = MEGAPDF_ERR_PDFIUM;
+    }
+    megapdf_recognised_free(recognised);
+    if (env->ExceptionCheck()) return nullptr;   // nothing more may be asked of the VM until Kotlin has seen it
+
+    std::vector<jint> result{static_cast<jint>(status)};
+    if (status >= 0) {
+        for (size_t i = 0; i < unread_count && i < unread.size(); ++i) result.push_back(unread[i]);
+    }
+    jintArray out = env->NewIntArray(static_cast<jsize>(result.size()));
+    if (out != nullptr) env->SetIntArrayRegion(out, 0, static_cast<jsize>(result.size()), result.data());
+    return out;
+}
+
 }  // extern "C"
 
 // --- Contract 10: page tools (#174) ---

@@ -30,25 +30,29 @@ class ScanSearcher(
      * overtook. [own] is what the document's own text already found on the page: a read hit that
      * lands on one of those is the same words seen twice and is dropped.
      */
-    suspend fun hits(page: Int, query: String, own: List<SearchHit>): List<SearchHit> {
-        if (cache.hasText(page)) return emptyList()
-        val scanned: OcrPage
-        val cached = cache[page]
-        if (cached != null) {
-            scanned = cached
-        } else {
-            val started = generation
-            if (hasOwnText(page)) {
-                if (started == generation) cache.noteText(page)
-                return emptyList()
-            }
-            val fresh = read(page) ?: return emptyList()
-            if (started != generation) return emptyList()
-            cache[page] = fresh
-            scanned = fresh
+    suspend fun hits(page: Int, query: String, own: List<SearchHit>): List<SearchHit> =
+        page(page)?.matches(query, own.flatMap { it.rects })
+            ?.map { SearchHit(page, it.rects, fromScan = true) }
+            ?: emptyList()
+
+    /**
+     * What the recogniser read of [page] when it has no text of its own: from the cache, or read
+     * now and kept (#683 lifted this out of [hits], so the Markdown export and Find share one
+     * cache and one decision). Null for a page with text, for one that could not be read, and for
+     * a read that an edit overtook.
+     */
+    suspend fun page(page: Int): OcrPage? {
+        if (cache.hasText(page)) return null
+        cache[page]?.let { return it }
+        val started = generation
+        if (hasOwnText(page)) {
+            if (started == generation) cache.noteText(page)
+            return null
         }
-        return scanned.matches(query, own.flatMap { it.rects })
-            .map { SearchHit(page, it.rects, fromScan = true) }
+        val fresh = read(page) ?: return null
+        if (started != generation) return null
+        cache[page] = fresh
+        return fresh
     }
 
     /** A page operation renumbered the document: what was read follows its page. */
