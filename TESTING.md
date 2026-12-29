@@ -3397,6 +3397,15 @@ Linux x64, as txt and md. 780 are byte-identical; the other 4 are #918's, in sym
 22 PASS; the only FAILs are the two known optional ones, #58 and #88. The four window checks (`reading`, `zoom-anchor`,
 `close-tabs`, `pages`) gave 192 PASS, 0 FAIL on the same machine.
 
+**Windows by hand on that installed package** (2026-12-28, #932): RELEASING §2.3 and the guide's §6.4, no show-stopper. A second
+launch with a file stands in for an Explorer double-click, which was not done. Two things seen:
+- Text recognition read every word of a synthetic monospaced scan, but Windows returned it column by column: 0 of 120 lines came
+  out whole, where macOS, iOS and Android gave all 120 (#928).
+- The first click on a checkbox after typing in a field only finishes the typing (#939; the same code is in 2.5.1).
+
+**Not covered in 2.6.0:** the Intel Mac app is built but was not started; the Linux app was not clicked through in a real window;
+on ARM64 Windows the automated checks passed (unpackaged), with no filling, signing or saving by hand.
+
 ## Reporting
 
 For each issue: what you clicked, what you expected, what happened, and the PDF
