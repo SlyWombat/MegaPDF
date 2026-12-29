@@ -3368,6 +3368,44 @@ handed to the screen reader. By hand, before a release:
 3. On both, in French at 800 px wide, use a command the document does not allow. Hovering over the
    shortened message shows the whole sentence.
 
+**Release 2.6.0 against 2.5.1** (2026-12-28, kdocker3; 2.5.1 = `726c1afd`, both built the same way in one container and
+run side by side; the engine is the release commit's, `6737ea29`, but for the version string):
+
+| corpus | F1 | order τ | redacted / refused | leaked | edits compared, changed |
+|---|---|---|---|---|---|
+| private (4,337) | 0.999008 = | 0.951 → 0.953 | 3,071 / 1,192 → 3,082 / 1,181 | 0 = | 22,273, 21 |
+| public (1,494) | 0.981698 → 0.981699 | 0.978 = | 1,280 / 204 → 1,277 / 208 | 8 → 2 | 5,467, 17 |
+| ca (134) | 0.999938 = | 0.993 = | 65 / 69 → 27 / 107 | 1 → 0 | 1,056, 0 |
+| un (90) | 0.999817 = | 0.968 = | 52 / 38 → 53 / 37 | 0 = | 996, 1 |
+| vendor (28) | 0.998082 → 0.998073 | 0.986 = | 9 / 17 = | 0 = | 265, 0 |
+
+- **2.6.0: 0 crashes and 0 hangs in all five batteries** (2.5.1 hung on one redaction, #823), and 0 changed outside the
+  marked areas. The 2 leaks are #902.
+- **Redaction, document by document:** 15 refused before are redacted now, and so is the one that hung. 45 redacted before
+  are refused now, all Adobe-only XFA forms (#822: 38 ca, 7 public). 2.5.1's own checker also printed 43 private
+  documents as changed outside; that is the old checker, and the corrected one finds 1 private and 1 vendor (#894).
+- **All 39 changed edits are better** (#824): 33 were refused for want of a glyph and now work, and 6 did not read back and now do.
+- **Pages and Markdown:** every count is the same in both versions. Public still shows 0 qpdf failures and write failures, and the
+  refusals of #445.
+- **Time:** text, private median 7.01 → 6.82 ms per page; redaction 841 → 814 s;
+  edits 2,165 → 2,121 s. No corpus is slower by more than 3 % in total. The largest slowdown of one document in text is 9 → 17 ms per page.
+
+**The same text on three platforms at `6737ea29`:** 784 documents (560 public, all of ca and un) on Windows x64, macOS arm64 and
+Linux x64, as txt and md. 780 are byte-identical; the other 4 are #918's, in symbols only. 226 of the 784 have no text.
+
+**WACK on 2.6.0.0** (2026-12-28, davebook-5, x64 package of CI run 52320614245 at `6737ea29`): `OVERALL_RESULT="PASS"`, 24 tests,
+22 PASS; the only FAILs are the two known optional ones, #58 and #88. The four window checks (`reading`, `zoom-anchor`,
+`close-tabs`, `pages`) gave 192 PASS, 0 FAIL on the same machine.
+
+**Windows by hand on that installed package** (2026-12-28, #932): RELEASING §2.3 and the guide's §6.4, no show-stopper. A second
+launch with a file stands in for an Explorer double-click, which was not done. Two things seen:
+- Text recognition read every word of a synthetic monospaced scan, but Windows returned it column by column: 0 of 120 lines came
+  out whole, where macOS, iOS and Android gave all 120 (#928).
+- The first click on a checkbox after typing in a field only finishes the typing (#939; the same code is in 2.5.1).
+
+**Not covered in 2.6.0:** the Intel Mac app is built but was not started; the Linux app was not clicked through in a real window;
+on ARM64 Windows the automated checks passed (unpackaged), with no filling, signing or saving by hand.
+
 ## Reporting
 
 For each issue: what you clicked, what you expected, what happened, and the PDF

@@ -178,12 +178,12 @@ line.** 2.4.0 rebuilt 2.3.0 (`80dfb5d`) and got identical per-document redaction
 is how the lines below were known to predate it; there was no earlier record to lean on.
 Whether a pre-existing line blocks is Dave's call: record it and his ruling on the issue.
 
-Lines known not to read zero at 2.4.0 (delete a row when its issue closes, and re-run
+Lines known not to read zero at 2.6.0 (delete a row when its issue closes, and re-run
 rather than trust this list):
 
 | battery | line | issue |
 |---|---|---|
-| structure | public corpus F1 0.981815 | #498 |
+| structure | public corpus F1 0.981699 | #498 |
 | redaction | 2 public documents (one qpdf test file, twice) keep the word in the page's old content | #902 |
 | pages | 9 "REFUSED, other" on the public corpus | #445 |
 
