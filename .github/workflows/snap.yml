@@ -186,6 +186,9 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.promote }}
     runs-on: ubuntu-24.04
     steps:
+      # The snapcraft step below runs a script from the repository.
+      - uses: actions/checkout@v4
+
       - name: Refuse without a revision
         run: |
           if [ -z "${{ inputs.promote_revision }}" ]; then
