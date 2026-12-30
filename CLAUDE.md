@@ -105,6 +105,17 @@ packages only through `tools/windows-qa/qa-safety.ps1`; never pipe `Get-AppxPack
 **Leave every machine as you found it.** No leftover processes, no toggled settings, no open
 windows, no scratch. This is explicit and repeated.
 
+**Use our own machines first.** Prove a build or test on the matching machine above (Mac mini for
+iOS and macOS, kdocker2 for Android, davebook-5 for Windows, the Pixel for Android devices). When a
+GitHub-hosted job queues, is refused or goes red, reproduce it locally rather than re-running it
+and waiting. A hosted run is the merge gate, not the proof. Dave has had to say this three times.
+
+**On davebook-5, stop when input you did not make appears.** Dave works on it over Chrome Remote
+Desktop. Close your app, release `gui.lock` and wait for him to say it is free.
+
+**The Pixel 4 XL is a development phone, but its `/sdcard/Download` holds personal files.** Never
+list it or capture the document picker; push test files under unique names and delete them by name.
+
 ## Worktrees — the shared checkout is not yours
 
 Several agents and the coordinator use `/mnt/d/Projects/MegaPDF` simultaneously. Editing it
@@ -226,7 +237,12 @@ checking that a specific argument combination is a real overload.**
 ## Issues and commits
 
 - Milestones are **Dave's alone**. Never create one, never move an issue between them. Deferred
-  work is filed **unmilestoned**.
+  work is filed **unmilestoned**. The one exception: close a release milestone yourself once the
+  release is live everywhere and every issue in it is closed (Dave, 2026-10-25).
+- **A request to file an issue is not a request to implement it.** Research and measure to make
+  the issue accurate; do not branch, build or open a PR unless asked.
+- **Record each of Dave's decisions as a timestamped comment on every issue it affects**, with his
+  reasons and what it supersedes. The chat is not the record.
 - A label that does not exist makes `gh issue create` fail. Run `gh label list` first.
 - **The repo is kept always ready to release** (Dave, 2026-10-21). `tools/release-readiness.sh` lists what
   stands between it and the next `docs/RELEASING.md` run; merge or delete your branch and worktree,
